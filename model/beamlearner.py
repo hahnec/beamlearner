@@ -1,0 +1,170 @@
+import torch
+import torch.nn as nn
+import torch.nn.init as init
+import torch.nn.functional as F
+
+from model.u2net import U2NET, U2NETP
+from model.fspcn import fSPCN
+from model.slicing import Slicer
+from model.beamform import delay, shift_per_angle_stacked, fnumber_mask, linear_1d, cubic_1d
+
+
+class BeamLearner(nn.Module):
+    def __init__(self, 
+            in_ch=2, 
+            out_ch=None, 
+            tx_positions=None, 
+            rx_sample_num=None, 
+            x_coords=None, 
+            z_coords=None, 
+            fs=None, 
+            t0=None, 
+            f0=None, 
+            c0=1540, 
+            thetas=[0],
+            rx_fnumber=1.9,
+            max_shift=None,
+            upscale_factor=1,
+            interpol_method='linear',
+            device='cpu',
+            learn_phase=True,
+            learn_apodization=True,
+            integrate=True,
+            slice_type=True,
+            feature_extractor=None,
+        ):
+        super(BeamLearner,self).__init__()
+
+        self.tx_positions = torch.tensor(tx_positions)
+        self.thetas = torch.tensor(thetas)
+        self.fs = float(fs)
+        self.t0 = float(t0)
+        self.f0 = float(f0)
+        self.c0 = float(c0)
+        self.rx_sample_num = int(rx_sample_num) if rx_sample_num else len(z_coords)
+        self.x_coords = x_coords if isinstance(x_coords, torch.Tensor) else torch.tensor(x_coords)
+        self.z_coords = z_coords if isinstance(z_coords, torch.Tensor) else torch.tensor(z_coords)
+        self.xx, self.zz = [el.T for el in torch.meshgrid(self.x_coords, self.z_coords, indexing='ij')]
+        self._device = device
+
+        FeatExtractor = U2NETP if feature_extractor is None else feature_extractor
+
+        # phase correction
+        self.learn_phase = learn_phase
+        if self.learn_phase:
+            self.phase_feature_extractor = FeatExtractor(in_ch=in_ch, out_ch=in_ch)
+            self.interpol1d = linear_1d if interpol_method == 'linear' else cubic_1d
+            self.max_shift = max_shift if max_shift else 32//4
+
+        # apodization
+        self.learn_apodization = learn_apodization
+        self.aperture_masks = fnumber_mask(self.xx, self.zz, self.tx_positions, fnumber=rx_fnumber).swapaxes(0, 1).repeat(1, in_ch, 1,1,1)
+        self.apod_feat_extractor = FeatExtractor(in_ch=len(self.tx_positions), out_ch=len(self.tx_positions)) if self.learn_apodization else lambda x: self.aperture_masks
+        self.integrate = integrate
+
+        # super-resolution
+        self.upscale_factor, k = int(upscale_factor), 1
+        if self.upscale_factor > 1:
+            if not self.integrate:
+                k = 2**4
+                self.slicing = Slicer(in_channels=len(self.tx_positions), k=k, lateral_dim=len(self.x_coords), slice_type=slice_type, device=self._device)
+            self.super_resolve = fSPCN(upscale_factor, in_channels=k)
+        self.update_shift_params()
+        self.to(self._device)
+
+    def update_shift_params(self):
+
+        # shift parameter update
+        self.delays = lambda i: delay(self.xx, self.zz, self.tx_positions, self.thetas[i], self.c0, beta=1e-8).swapaxes(0, 1).to(self._device)
+        self.shift_per_angle = lambda x, idx: shift_per_angle_stacked(x, self.delays(idx), self.t0, self.fs, self.f0)
+        self.phase_coord_idcs = torch.arange(0, self.rx_sample_num)[:, None].repeat(1, 1, 1, len(self.tx_positions))
+
+    def rectify_phase(self, x):
+
+        b, a, c, h, w = x.shape
+
+        # stack transmit angles to batch dimension
+        x = x.view(-1, *x.shape[2:])
+        
+        # estimation for phase rectification
+        p = 2 * (self.phase_feature_extractor(x)[0] - 0.5) * self.max_shift
+
+        # shifting IQ data with deliberate 1-D interpolation (linear/cubic) decoupling transducers
+        s = self.interpol1d(x, p + self.phase_coord_idcs)
+
+        # unravel transmit angles from batch dimension
+        s = s.view(b, a, *s.shape[1:])
+        p = p.view(b, a, *p.shape[1:])
+
+        return s, p
+
+    def delay_and_sum(self, d):
+
+        a, b, c = d.shape[:3]
+
+        # itertate through transmit angles
+        ys, fs = [], []
+        for i in range(len(d)):
+            v = self.shift_per_angle(d[i], i).float()
+            w = v.flatten(0, 1).permute(0, 3, 2, 1)
+            if not self.integrate: fs.append(self.slicing(w.swapaxes(-2,-1)).clone())
+            if self.learn_apodization: w = w * self.apod_feat_extractor(w)[0]
+            w = w.permute(0, 3, 2, 1).view(v.shape)
+            v = w * self.aperture_masks
+            y = torch.sum(v, dim=-1).abs()
+            ys.append(y)
+
+        # merge transmit angles (dim 0)
+        y = torch.stack(ys).sum(0)
+
+        # batched image normalization
+        min_val = y.min(-1, keepdim=True)[0].min(-2, keepdim=True)[0]
+        max_val = y.max(-1, keepdim=True)[0].max(-2, keepdim=True)[0]
+        y = (y-min_val)/(max_val-min_val)
+
+        # sliced feature handling
+        if not self.integrate:
+            f = torch.stack(fs).sum(0).view(b, 2, self.slicing.k, len(self.x_coords), len(self.z_coords)).sum(1)
+            f = f / f.abs().max(2, keepdim=True)[0].max(3, keepdim=True)[0]
+            f = f + y.sum(1, keepdim=True) / y.sum(1).max()
+        else:
+            f = y.sum(1, keepdim=True) / y.sum(1).max()
+
+        return y, f
+
+    def forward(self, x):
+        
+        # estimate phase shifts caused by speed-of-sound
+        d, p = self.rectify_phase(x) if self.learn_phase else (x, None)
+
+        # compute b-mode frame
+        y, f = self.delay_and_sum(d.swapaxes(0, 1))
+
+        # high-resolution b-mode frame
+        h = self.super_resolve(f) if self.upscale_factor > 1 else None
+
+        return y, d, p, h
+
+    def zero_weights_init(self, model):
+        for m in model.modules():
+            if isinstance(m, torch.nn.Conv2d) or isinstance(m, torch.nn.ConvTranspose2d):
+                init.zeros_(m.weight)
+                if m.bias is not None:
+                    init.zeros_(m.bias)
+
+    def _apply(self, fn):
+        super(BeamLearner, self)._apply(fn)
+        """ place member variables here that need to be moved with the model """
+
+        self.phase_coord_idcs = fn(self.phase_coord_idcs)
+        self.aperture_masks = fn(self.aperture_masks)
+
+        # if delays exists as a variable (not a function)
+        import inspect
+        if hasattr(self, 'delays') and not inspect.isfunction(self.delays): 
+            self.delays = fn(self.delays)
+        
+        # change internal device variable
+        self._device = str(self.phase_coord_idcs.device)
+
+        return self

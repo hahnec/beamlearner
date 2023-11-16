@@ -1,0 +1,41 @@
+# general
+device: cpu
+logging: False
+seed: 3008
+
+# training
+train: False
+batch_size: 2
+lr: 1e-3
+epochs: 40
+upscale_factor: 8
+lambda_rf: 1e-4
+lambda_pe: 1e+0
+lambda_bf: 1e+2
+lambda_hr: 1e+1
+learn_phase: False
+learn_apodization: True
+integrate: True
+slice_type: 'win'
+
+# paths
+data_path: Rat18_2D_InVivoBrain/
+data_path: PALA_data_InSilicoFlow/
+ubx_dir: /storage/workspaces/artorg_aimi/ws_00000/chris/${data_path}
+loc_dir: /home/chris/LocalDatasets/03_PALA/${data_path}
+map_dir: /home/chris/UbelixWorkspaces/artorg_aimi/ws_00000/chris/${data_path}
+data_dir: ${loc_dir} #${map_dir} #${ubx_dir} #
+sequences: [0] #, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+
+# data config
+clutter_db: Null #-50
+pow_law_opt: False
+max_shift: 3
+phase_augment: False
+
+# inference config
+model_filename: silver-dew-160_ckpt_epoch39.pth #visionary-armadillo-114_ckpt_epoch9.pth #solar-hill-50_ckpt_epoch39.pth #jumping-star-55_ckpt_epoch39.pth #daily-water-27_ckpt_epoch29.pth
+nms_threshold: 9.314
+nms_size: 3
+tracking: all_in
+gamma: 0.9
