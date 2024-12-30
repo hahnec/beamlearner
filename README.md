@@ -9,6 +9,26 @@ This repository contains a differentiable Delay-And-Sum (DAS) algorithm implemen
 <br>
 <br>
 
+### Citation
+
+```
+@InProceedings{beamlearner,
+  author="Hahne, Christopher",
+  editor="Maier, Andreas
+  and Deserno, Thomas M.
+  and Handels, Heinz
+  and Maier-Hein, Klaus
+  and Palm, Christoph
+  and Tolxdorff, Thomas",
+  title="Learning High-resolution Delay-and-sum Beamforming",
+  booktitle="Bildverarbeitung f{\"u}r die Medizin 2024",
+  year="2024",
+  publisher="Springer Fachmedien Wiesbaden",
+  address="Wiesbaden",
+  pages="304--309",
+  isbn="978-3-658-44037-4"
+}
+```
 
 ### Acknowledgment
 
