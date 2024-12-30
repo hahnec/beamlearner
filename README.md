@@ -2,6 +2,8 @@
 
 This repository contains a differentiable Delay-And-Sum (DAS) algorithm implemented with PyTorch.
 
+[![arXiv paper link](https://img.shields.io/badge/paper-springer:bvm.24-red)](https://link.springer.com/chapter/10.1007/978-3-658-44037-4_79)
+
 ### Overview
 <div style="background-color: white;">
 <img src="https://github.com/hahnec/beamlearner/blob/master/docs/beamlearner_simple-arch.svg" width="750" scale="100%">
