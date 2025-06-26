@@ -1,5 +1,5 @@
 # general
-device: cpu
+device: cuda
 logging: False
 seed: 3008
 
@@ -19,12 +19,11 @@ integrate: True
 slice_type: 'win'
 
 # paths
-data_path: Rat18_2D_InVivoBrain/
+#data_path: Rat18_2D_InVivoBrain/
 data_path: PALA_data_InSilicoFlow/
-ubx_dir: /storage/workspaces/artorg_aimi/ws_00000/chris/${data_path}
-loc_dir: /home/chris/LocalDatasets/03_PALA/${data_path}
-map_dir: /home/chris/UbelixWorkspaces/artorg_aimi/ws_00000/chris/${data_path}
-data_dir: ${loc_dir} #${map_dir} #${ubx_dir} #
+ubx_dir: /storage/homefs/ch21z139/01_datasets/${data_path}
+loc_dir: /home/chris/Datasets/01_ULM/${data_path}
+data_dir: ${loc_dir} #${ubx_dir} #
 sequences: [0] #, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
 
 # data config

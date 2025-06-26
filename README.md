@@ -11,6 +11,10 @@ This repository contains a differentiable Delay-And-Sum (DAS) algorithm implemen
 <br>
 <br>
 
+### Installation
+
+> bash install.sh
+
 ### Citation
 
 ```
