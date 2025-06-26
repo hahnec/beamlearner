@@ -15,7 +15,6 @@ def align_points(masks, gt_pts, cfg=None):
     # extract indices from predicted map
     es_indices = torch.nonzero(masks.squeeze(1))
     es_indices = es_indices.double().cpu().numpy()
-    confidence = masks.squeeze(1)[es_indices.swapaxes(0, 1)].double().cpu().numpy()[None, :] if es_indices.size > 0 else np.array([])
 
     # estimated points alignment
     es_points = []
@@ -23,7 +22,6 @@ def align_points(masks, gt_pts, cfg=None):
         es_pts = es_indices[es_indices[:, 0]==i, 1:].T
         es_pts /= cfg.upscale_factor
         es_pts = np.flipud(es_pts)
-        es_pts = np.vstack([es_pts, confidence[:, es_indices[:, 0]==i]]) if confidence.size > 0 else es_pts
 
         es_points.append(es_pts)
 
