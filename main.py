@@ -121,6 +121,7 @@ if __name__ == '__main__':
         f0=float(dataset.get_key('f0')), 
         c0=float(dataset.get_key('c')), 
         thetas=dataset.get_key('angles_list'),
+        beta=1e-8,
         upscale_factor=cfg.upscale_factor,
         max_shift=cfg.max_shift,
         device=cfg.device,

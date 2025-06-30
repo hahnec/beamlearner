@@ -7,7 +7,7 @@ from model.beamform import load_rf_and_params
 from model.beamlearner import BeamLearner
 from utils.transform import NormalizeVol
 
-model_filename = 'silver-dew-160_ckpt_epoch39.pth' #'terrifying-gargoyle-133_ckpt_epoch59.pth'#'ghastly-crypt-130_ckpt_epoch59.pth' #'single_ckpt'#'twilight-dragon-66_ckpt_epoch19'
+model_filename = None
 device = 'cpu'
 
 sim_opt = True
@@ -73,7 +73,6 @@ with h5py.File(str(root+path+name.replace('dataset_iq.hdf5', 'scan.hdf5')), 'r')
     param['param_x'] = np.asarray(f['US'][key2[0]]['x_axis'], dtype=float)
     param['param_z'] = np.asarray(f['US'][key2[0]]['z_axis'], dtype=float)
 
-
 x = torch.tensor(rf[None, ...]).float().permute(0,2,1,3,4)
 x = x.to(device)
 x = x[:, 37][:, None]
@@ -92,14 +91,15 @@ x, _ = normalize(x, torch.zeros_like(x))
 
 with torch.no_grad():
     model = BeamLearner(
-        tx_positions=torch.tensor(param['xe']).clone().detach(),
-        rx_sample_num=int(rf.shape[-2]//div),#len(param['param_z']),#
+        tx_positions=torch.tensor(param['xe']),
+        rx_sample_num=int(rf.shape[-2]),
         t0=param['t0'],
         fs=param['fs'],
         f0=param['f0'],
         c0=param['c'],
         rx_fnumber=rx_fnumber,
         thetas=param['angles_list'],
+        beta=1,
         x_coords=param['param_x'],
         z_coords=param['param_z'],
         upscale_factor=8,
@@ -115,7 +115,7 @@ with torch.no_grad():
 
     #model.zero_weights_init(model.phase_feature_extractor)
 
-    y, s, p, h = model(x[..., :int(rf.shape[-2]//div), :])
+    y, s, p, h = model(x[..., :int(rf.shape[-2]), :])
 
     # Rescale
     #y = 20 * torch.log10(y)#.clamp(min=1e-10))
