@@ -22,6 +22,7 @@ class BeamLearner(nn.Module):
             f0=None, 
             c0=1540, 
             thetas=[0],
+            beta=1,
             rx_fnumber=1.9,
             max_shift=None,
             upscale_factor=1,
@@ -37,6 +38,7 @@ class BeamLearner(nn.Module):
 
         self.tx_positions = torch.tensor(tx_positions)
         self.thetas = torch.tensor(thetas)
+        self.beta = beta
         self.fs = float(fs)
         self.t0 = float(t0)
         self.f0 = float(f0)
@@ -75,7 +77,7 @@ class BeamLearner(nn.Module):
     def update_shift_params(self):
 
         # shift parameter update
-        self.delays = lambda i: delay(self.xx, self.zz, self.tx_positions, self.thetas[i], self.c0, beta=1e-8).swapaxes(0, 1).to(self._device)
+        self.delays = lambda i: delay(self.xx, self.zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta).swapaxes(0, 1).to(self._device)
         self.shift_per_angle = lambda x, idx: shift_per_angle_stacked(x, self.delays(idx), self.t0, self.fs, self.f0)
         self.phase_coord_idcs = torch.arange(0, self.rx_sample_num)[:, None].repeat(1, 1, 1, len(self.tx_positions))
 
