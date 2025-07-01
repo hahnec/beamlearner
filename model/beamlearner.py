@@ -56,7 +56,11 @@ class BeamLearner(nn.Module):
         if self.learn_phase:
             self.phase_feature_extractor = FeatExtractor(in_ch=in_ch, out_ch=in_ch)
             self.interpol1d = linear_1d if interpol_method == 'linear' else cubic_1d
-            self.max_shift = max_shift if max_shift else 32//4
+            self.max_shift = max_shift if max_shift else 8
+            for m in self.phase_feature_extractor.modules():
+                if isinstance(m, (nn.Conv2d, nn.Linear)):
+                    nn.init.normal_(m.weight, mean=0.0, std=1e-2)
+                    nn.init.zeros_(m.bias)
 
         # apodization
         self.learn_apodization = learn_apodization
