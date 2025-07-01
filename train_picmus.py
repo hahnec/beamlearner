@@ -13,6 +13,8 @@ from model.beamlearner import BeamLearner
 from model.fspcn import fSPCN
 from utils.transform import NormalizeVol
 
+img_norm = lambda x: (x-x.min())/(x.max()-x.min())
+
 if __name__ == '__main__':
 
     # load configuration
@@ -125,8 +127,8 @@ if __name__ == '__main__':
                 if cfg.logging and e == cfg.epochs-1 and idx == 0:
                     for i in range(cfg.batch_size):
                         wb.log({
-                            'val_pred_img': wandb.Image(y[i, 0]),
-                            'val_truth_img': wandb.Image(gt[i, 0]),
+                            'val_pred_img': wandb.Image(img_norm(y[i, 0]).detach().numpy()),
+                            'val_truth_img': wandb.Image(img_norm(gt[i, 0]).numpy()),
                             'step': step+i,
                         })                    
 
