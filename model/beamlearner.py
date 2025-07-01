@@ -54,7 +54,7 @@ class BeamLearner(nn.Module):
         # phase correction
         self.learn_phase = learn_phase
         if self.learn_phase:
-            self.phase_feature_extractor = FeatExtractor(in_ch=in_ch, out_ch=in_ch)
+            self.phase_feature_extractor = FeatExtractor(in_ch=in_ch+1, out_ch=in_ch)
             self.interpol1d = linear_1d if interpol_method == 'linear' else cubic_1d
             self.max_shift = max_shift if max_shift else 8
             for m in self.phase_feature_extractor.modules():
