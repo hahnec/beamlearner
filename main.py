@@ -258,7 +258,7 @@ if __name__ == '__main__':
                                 'hr_loss': hr_loss if cfg.upscale_factor > 1 else 0,
                             })
             if cfg.logging:
-                if e % 20 == 1:
+                if e % 40 == 1:
                     widx = len(d[0])//2
                     wb.log({
                         'rf_estimate_real': wandb.Image(normalize(d[0][widx,0].detach().cpu().numpy())),
