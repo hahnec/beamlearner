@@ -129,7 +129,7 @@ if __name__ == '__main__':
                         wb.log({
                             'val_pred_img': wandb.Image(img_norm(y[i, 0]).detach().cpu().numpy()),
                             'val_truth_img': wandb.Image(img_norm(gt[i, 0]).cpu().numpy()),
-                            'step': step+i,
+                            'val_step': val_step+i,
                         })                    
 
         if cfg.logging:
