@@ -57,8 +57,8 @@ if __name__ == '__main__':
         x_coords=dataset.param['param_x'],
         z_coords=dataset.param['param_z'],
         upscale_factor=1,
-        learn_phase=False,
-        learn_apodization=True,
+        learn_phase=cfg.learn_phase,
+        learn_apodization=cfg.learn_apodization,
         feature_extractor=fSPCN,
     )
     model.to(cfg.device)

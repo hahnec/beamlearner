@@ -89,10 +89,10 @@ class BeamLearner(nn.Module):
         x = x.view(-1, *x.shape[2:])
         
         # estimation for phase rectification
-        p = 2 * (self.phase_feature_extractor(x)[0] - 0.5) * self.max_shift
+        p = 2 * (self.phase_feature_extractor(x) - 0.5) * self.max_shift
 
         # shifting IQ data with deliberate 1-D interpolation (linear/cubic) decoupling transducers
-        s = self.interpol1d(x, p + self.phase_coord_idcs)
+        s = self.interpol1d(x, p.repeat(1, x.size(1), 1, 1) + self.phase_coord_idcs)
 
         # unravel transmit angles from batch dimension
         s = s.view(b, a, *s.shape[1:])
