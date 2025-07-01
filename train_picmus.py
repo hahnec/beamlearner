@@ -68,7 +68,7 @@ if __name__ == '__main__':
     criterion = lambda x, y: torch.nn.functional.mse_loss(x, y)
     scheduler = CosineAnnealingLR(optimizer, T_max=cfg.epochs)
 
-    step = 0
+    train_step, val_step = 0, 0
     for e in range(cfg.epochs):
         model.train()
         with tqdm(total=len(train_loader), desc='Train angles', unit='img') as pbar:
@@ -89,13 +89,13 @@ if __name__ == '__main__':
                 optimizer.step()
                 optimizer.zero_grad()
 
-                step += 1
+                train_step += 1
                 pbar.update(cfg.batch_size)
 
                 if cfg.logging:
                     wb.log({
                         'train_loss': loss.item(),
-                        'step': step,
+                        'train_step': train_step,
                     })
 
         model.eval()
@@ -115,13 +115,13 @@ if __name__ == '__main__':
                 # back-propagation
                 loss = criterion(y, gt)
 
-                step += 1
+                val_step += 1
                 pbar.update(cfg.batch_size)
 
                 if cfg.logging:
                     wb.log({
                         'val_loss': loss.item(),
-                        'step': step,
+                        'val_step': val_step,
                     })
 
                 if cfg.logging and e == cfg.epochs-1 and idx == 0:
