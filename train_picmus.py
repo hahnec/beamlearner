@@ -1,14 +1,14 @@
 import torch
 from torch.optim import Adam
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import Dataset, DataLoader, random_split
 from torch.optim.lr_scheduler import CosineAnnealingLR
 import numpy as np
-import h5py
+import wandb
 from pathlib import Path
 from tqdm import tqdm
 from omegaconf import OmegaConf
 
-from data.load_picmus_angle import PicmusDataset
+from load_picmus import PicmusDataset
 from model.beamlearner import BeamLearner
 from model.fspcn import fSPCN
 from utils.transform import NormalizeVol
@@ -21,14 +21,25 @@ if __name__ == '__main__':
     # override loaded configuration with CLI arguments
     cfg = OmegaConf.merge(cfg, OmegaConf.from_cli())
 
+    if cfg.logging:
+        project = 'Picmus-' + ('TRAIN' if cfg.train else 'INFER')
+        wb = wandb.init(project=project, resume='allow', anonymous='must')
+        wb.config.update(OmegaConf.to_container(cfg, resolve=True))
+
     # for reproducibility
     torch.manual_seed(cfg.seed)
     np.random.seed(cfg.seed)
 
     root = './data/picmus/archive_to_download/database/'
-    dataset = PicmusDataset(root, sim_opt=True, res_opt=False)
-    dataloader = DataLoader(dataset, batch_size=cfg.batch_size, shuffle=True)
+    dataset = PicmusDataset(root, sim_opt=True, res_opt=False, transforms=[lambda x: NormalizeVol()(x, np.zeros_like(x))[0]])
     angle_list = dataset.param['angles_list']
+
+    # split into train and validation partitions
+    n_val = int(len(dataset) * .1)
+    n_train = len(dataset) - n_val
+    train_set, valid_set = random_split(dataset, [n_train, n_val], generator=torch.Generator().manual_seed(cfg.seed))
+    train_loader = DataLoader(train_set, batch_size=cfg.batch_size, shuffle=True)
+    valid_loader = DataLoader(valid_set, batch_size=cfg.batch_size, shuffle=True)
 
     # model settings
     model = BeamLearner(
@@ -49,7 +60,6 @@ if __name__ == '__main__':
         feature_extractor=fSPCN,
     )
     model.to(cfg.device)
-    model.train()
 
     # training settings
     optimizer = Adam(model.parameters(), lr=cfg.lr)
@@ -58,8 +68,9 @@ if __name__ == '__main__':
 
     step = 0
     for e in range(cfg.epochs):
-        with tqdm(total=len(angle_list), desc='Processing angles', unit='img') as pbar:
-            for idx, batch in enumerate(dataloader):
+        model.train()
+        with tqdm(total=len(train_loader), desc='Train angles', unit='img') as pbar:
+            for idx, batch in enumerate(train_loader):
 
                 # obtain data
                 iq = batch[0].to(cfg.device)
@@ -79,8 +90,58 @@ if __name__ == '__main__':
                 step += 1
                 pbar.update(cfg.batch_size)
 
+                if cfg.logging:
+                    wb.log({
+                        'train_loss': loss.item(),
+                        'step': step,
+                    })
+
+        model.eval()
+        with tqdm(total=len(valid_loader), desc='Validation angles', unit='img') as pbar:
+            for idx, batch in enumerate(valid_loader):
+
+                # obtain data
+                iq = batch[0].to(cfg.device)
+                gt = batch[1].mean(2).moveaxis(-2, -1).to(cfg.device)
+                angles = batch[2].to(cfg.device)
+
+                # model process
+                with torch.no_grad():
+                    model.thetas = angles
+                    y, s, p, h = model(iq.swapaxes(1, 2))
+
+                # back-propagation
+                loss = criterion(y, gt)
+
+                step += 1
+                pbar.update(cfg.batch_size)
+
+                if cfg.logging:
+                    wb.log({
+                        'val_loss': loss.item(),
+                        'step': step,
+                    })
+
+                if cfg.logging and e == cfg.epochs-1 and idx == 0:
+                    for i in range(cfg.batch_size):
+                        wb.log({
+                            'val_pred_img': wandb.Image(y[i, 0]),
+                            'val_truth_img': wandb.Image(gt[i, 0]),
+                            'step': step+i,
+                        })                    
+
+        if cfg.logging:
+            wb.log({
+                'lr': scheduler.get_last_lr()[-1],
+                'epoch': e,
+            })
+        scheduler.step()
+
     # checkpoint saving
     dir_checkpoint = Path('./ckpts/')
     dir_checkpoint.mkdir(parents=True, exist_ok=True)
     state_dict = model.state_dict()
-    torch.save(state_dict, str(dir_checkpoint / str('picmus_ckpt_epoch{}.pth'.format(e))))
+    torch.save(state_dict, str(dir_checkpoint / str('picmus_ckpt_epoch{}.pt'.format(e))))
+
+    if cfg.logging:
+        wandb.finish()
