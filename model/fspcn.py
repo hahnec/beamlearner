@@ -7,10 +7,10 @@ import torch.nn.functional as F
 
 
 class fSPCN(nn.Module):
-    def __init__(self, upscale_factor, in_channels=1, front_scale=False, sg_scale=0, device='cpu'):
+    def __init__(self, upscale_factor=1, in_ch=1, front_scale=False, sg_scale=0, device='cpu', *args, **kwargs):
         super(fSPCN, self).__init__()
 
-        self.in_channels = in_channels
+        self.in_channels = in_ch
         self.front_scale = front_scale
         if self.in_channels > 1 and self.front_scale:
             scale = int(self.in_channels**.5)
@@ -20,7 +20,7 @@ class fSPCN(nn.Module):
             
         self.semi_global_block = SemiGlobalBlock2D(64, 64, sg_scale) if sg_scale > 1 else None
 
-        self.conv1 = nn.Conv2d(in_channels, 64, (9, 9), (1, 1), (4, 4))
+        self.conv1 = nn.Conv2d(self.in_channels, 64, (9, 9), (1, 1), (4, 4))
         self.conv2 = nn.Conv2d(64, 64, (3, 3), (1, 1), (1, 1))
         self.conv3 = nn.Conv2d(64, 64, (3, 3), (1, 1), (1, 1))
         self.conv4 = nn.Conv2d(64, 64, (3, 3), (1, 1), (1, 1))
