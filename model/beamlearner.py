@@ -91,9 +91,15 @@ class BeamLearner(nn.Module):
 
         # stack transmit angles to batch dimension
         x = x.view(-1, *x.shape[2:])
+
+        # decoder mapping angle(s) to x-shaped output for angle-aware phase_feature_extractor
+        x_lin = torch.linspace(-1, 1, w)
+        z_lin = torch.linspace(-1, 1, h)
+        xx, zz = torch.meshgrid(x_lin, z_lin, indexing='xy')
+        a_map = torch.stack([delay(xx, zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta) for i in range(a)]).to(self._device)
         
         # estimation for phase rectification
-        p = 2 * (self.phase_feature_extractor(x) - 0.5) * self.max_shift
+        p = 2 * (self.phase_feature_extractor(torch.cat([x, a_map.sum(-1)[:, None]], dim=1)) - 0.5) * self.max_shift
 
         # shifting IQ data with deliberate 1-D interpolation (linear/cubic) decoupling transducers
         s = self.interpol1d(x, p.repeat(1, x.size(1), 1, 1) + self.phase_coord_idcs)
