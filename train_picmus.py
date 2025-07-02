@@ -15,6 +15,12 @@ from utils.transform import NormalizeVol
 
 img_norm = lambda x: (x-x.min())/(x.max()-x.min())
 
+def log_norm(x, eps=1e-10, vmin=-60.0, vmax=0.0):
+    x_db = 20 * np.log10(np.abs(x) + eps)
+    x_db -= x_db.max()
+    x_db_clipped = np.clip(img_db, vmin, vmax)
+    return x_db_clipped
+
 if __name__ == '__main__':
 
     # load configuration
@@ -127,8 +133,8 @@ if __name__ == '__main__':
                 if cfg.logging and e == cfg.epochs-1 and idx == 0:
                     for i in range(cfg.batch_size):
                         wb.log({
-                            'val_pred_img': wandb.Image(img_norm(y[i, 0]).detach().cpu().numpy()),
-                            'val_truth_img': wandb.Image(img_norm(gt[i, 0]).cpu().numpy()),
+                            'val_pred_img': wandb.Image(img_norm(log_norm(y[i, 0])).detach().cpu().numpy()),
+                            'val_truth_img': wandb.Image(img_norm(log_norm(gt[i, 0])).cpu().numpy()),
                             'val_step': val_step+i,
                         })                    
 
