@@ -100,7 +100,7 @@ class BeamLearner(nn.Module):
         a_map = a_map.sum(-1)[:, None].repeat(b, 1, 1, 1)
         
         # estimation for phase rectification
-        p = 2 * (self.phase_feature_extractor(torch.cat([x, a_map], dim=1)) - 0.5) * self.max_shift
+        p = self.phase_feature_extractor(torch.cat([x, a_map], dim=1)) * self.max_shift
 
         # shifting IQ data with deliberate 1-D interpolation (linear/cubic) decoupling transducers
         s = self.interpol1d(x, p.repeat(1, x.size(1), 1, 1) + self.phase_coord_idcs)
