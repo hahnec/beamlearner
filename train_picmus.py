@@ -18,8 +18,8 @@ img_norm = lambda x: (x-x.min())/(x.max()-x.min())
 def log_norm(x, eps=1e-10, vmin=-60.0, vmax=0.0):
     x_db = 20 * np.log10(np.abs(x) + eps)
     x_db -= x_db.max()
-    x_db_clipped = np.clip(img_db, vmin, vmax)
-    return x_db_clipped
+    x_db = np.clip(x_db, vmin, vmax)
+    return x_db
 
 if __name__ == '__main__':
 
