@@ -39,7 +39,7 @@ if __name__ == '__main__':
     np.random.seed(cfg.seed)
 
     root = './data/picmus/archive_to_download/database/'
-    dataset = PicmusDataset(root, sim_opt=True, res_opt=True, transforms=[lambda x: NormalizeVol()(x, np.zeros_like(x))[0]])
+    dataset = PicmusDataset(root, sim_opt=True, res_opt=True, transforms=[lambda x: NormalizeVol()(x)])
     angle_list = dataset.param['angles_list']
 
     # split into train and validation partitions
@@ -83,7 +83,7 @@ if __name__ == '__main__':
 
                 # obtain data
                 iq = batch[0].to(cfg.device)
-                gt = batch[1].mean(2).moveaxis(-2, -1).to(cfg.device)
+                gt = batch[1].moveaxis(-2, -1).to(cfg.device)
                 angles = batch[2].to(cfg.device)
 
                 # model process

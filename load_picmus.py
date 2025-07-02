@@ -82,10 +82,11 @@ class PicmusDataset(Dataset):
     def __getitem__(self, idx):
 
         x = self.rf_data[:, idx][:, None]
-        g = self.img_data
+        g = self.img_data.mean(1)
 
         for t in self.transforms:
             x = t(x)
+            g = t(g)
 
         return torch.from_numpy(x), torch.from_numpy(g), self.param['angles_list'][idx]
 
