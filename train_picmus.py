@@ -52,7 +52,7 @@ if __name__ == '__main__':
     # model settings
     model = BeamLearner(
         tx_positions=torch.tensor(dataset.param['xe']).clone().detach(),
-        rx_sample_num=473,
+        rx_sample_num=dataset.rf_data.shape[-2],
         t0=dataset.param['t0'],
         fs=dataset.param['fs'],
         f0=dataset.param['f0'],
