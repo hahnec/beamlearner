@@ -96,8 +96,8 @@ class BeamLearner(nn.Module):
         x_lin = torch.linspace(-1, 1, w)
         z_lin = torch.linspace(-1, 1, h)
         xx, zz = torch.meshgrid(x_lin, z_lin, indexing='xy')
-        a_map = torch.stack([delay(xx, zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta) for i in range(a)]).to(self._device)
-        a_map = a_map.sum(-1)[:, None].repeat(b, 1, 1, 1)
+        a_map = torch.stack([delay(xx, zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta) for i in range(b*a)]).to(self._device)
+        a_map = a_map.sum(-1)[:, None]
         
         # estimation for phase rectification
         p = self.phase_feature_extractor(torch.cat([x, a_map], dim=1)) * self.max_shift
