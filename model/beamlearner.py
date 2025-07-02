@@ -173,6 +173,10 @@ class BeamLearner(nn.Module):
 
         self.phase_coord_idcs = fn(self.phase_coord_idcs)
         self.aperture_masks = fn(self.aperture_masks)
+        self.x_coords = fn(self.x_coords)
+        self.z_coords = fn(self.z_coords)
+        self.xx = fn(self.xx)
+        self.zz = fn(self.zz)
 
         # if delays exists as a variable (not a function)
         import inspect
