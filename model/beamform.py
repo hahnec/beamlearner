@@ -177,6 +177,44 @@ def linear_1d(signal, indices):
 
     return interpolated_signal.view(b, c, h, w)
 
+def linear_1d_grid(signal, indices, mode='bilinear'):
+    """
+    differentiable linear interpolation along height using F.grid_sample.
+
+    signal:   (B, C, H, W)
+    indices:  (B, C, H, W), values in [0, H - 1]
+    returns:  (B, C, H, W)
+    """
+    B, C, H, W = signal.shape
+
+    # Normalize indices to [-1, 1] for grid_sample
+    y_normalized = (indices / (H - 1)) * 2 - 1  # (B, C, H, W)
+
+    # Create an x grid: linspace from -1 to 1 for width, broadcast to match (B, C, H, W)
+    x = torch.linspace(-1, 1, W, device=signal.device)
+    x_grid = x.view(1, 1, 1, W).expand(B, C, H, W)  # (B, C, H, W)
+
+    # Stack x and y to form the sampling grid
+    grid = torch.stack((x_grid, y_normalized), dim=-1)  # (B, C, H, W, 2)
+
+    # Reshape to (B * C, H, W, 2)
+    grid = grid.view(B * C, H, W, 2)
+
+    # Reshape signal to (B * C, 1, H, W)
+    signal = signal.view(B * C, 1, H, W)
+
+    # Sample using grid_sample
+    sampled = torch.nn.functional.grid_sample(
+        signal,
+        grid,
+        mode=mode,
+        align_corners=True,
+        padding_mode='border'  # or 'zeros' depending on your desired edge behavior
+    )
+
+    # Output shape: (B * C, 1, H, W) → reshape to (B, C, H, W)
+    return sampled.view(B, C, H, W)
+
 def cubic_1d(signal, indices):
     b, c, h, w = signal.shape
 

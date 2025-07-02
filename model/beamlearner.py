@@ -6,7 +6,7 @@ import torch.nn.functional as F
 from model.u2net import U2NET, U2NETP
 from model.fspcn import fSPCN
 from model.slicing import Slicer
-from model.beamform import delay, shift_per_angle_stacked, fnumber_mask, linear_1d, cubic_1d
+from model.beamform import delay, shift_per_angle_stacked, fnumber_mask, linear_1d_grid, cubic_1d
 
 
 class BeamLearner(nn.Module):
@@ -26,7 +26,6 @@ class BeamLearner(nn.Module):
             rx_fnumber=1.9,
             max_shift=None,
             upscale_factor=1,
-            interpol_method='linear',
             device='cpu',
             learn_phase=True,
             learn_apodization=True,
@@ -55,7 +54,7 @@ class BeamLearner(nn.Module):
         self.learn_phase = learn_phase
         if self.learn_phase:
             self.phase_feature_extractor = FeatExtractor(in_ch=in_ch+1, out_ch=in_ch)
-            self.interpol1d = linear_1d if interpol_method == 'linear' else cubic_1d
+            self.interpol1d = linear_1d_grid
             self.max_shift = max_shift if max_shift else 8
             for m in self.phase_feature_extractor.modules():
                 if isinstance(m, (nn.Conv2d, nn.Linear)):
@@ -103,8 +102,8 @@ class BeamLearner(nn.Module):
         p = self.phase_feature_extractor(torch.cat([x, a_map], dim=1))[0] * self.max_shift
 
         # shifting IQ data with deliberate 1-D interpolation (linear/cubic) decoupling transducers
-        #s = self.interpol1d(x, p + self.phase_coord_idcs)
-        s = p
+        s = self.interpol1d(x, p + self.phase_coord_idcs)
+        #s = p
 
         # unravel transmit angles from batch dimension
         s = s.view(b, a, *s.shape[1:])
