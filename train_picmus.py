@@ -111,7 +111,7 @@ if __name__ == '__main__':
 
                 # obtain data
                 iq = batch[0].to(cfg.device)
-                gt = batch[1].mean(2).moveaxis(-2, -1).to(cfg.device)
+                gt = batch[1].moveaxis(-2, -1).to(cfg.device)
                 angles = batch[2].to(cfg.device)
 
                 # model process
