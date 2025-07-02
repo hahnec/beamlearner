@@ -59,7 +59,7 @@ if __name__ == '__main__':
         upscale_factor=1,
         learn_phase=cfg.learn_phase,
         learn_apodization=cfg.learn_apodization,
-        feature_extractor=fSPCN,
+        #feature_extractor=fSPCN,
     )
     model.to(cfg.device)
 
