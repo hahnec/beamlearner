@@ -6,7 +6,7 @@ import torch.nn.functional as F
 from model.u2net import U2NET, U2NETP
 from model.fspcn import fSPCN
 from model.slicing import Slicer
-from model.beamform import delay, shift_per_angle_stacked, fnumber_mask, linear_1d_grid, cubic_1d
+from model.beamform import delay_nonplanar, delay_planar, shift_per_angle_stacked, fnumber_mask, linear_1d, linear_1d_grid, cubic_1d
 
 
 class BeamLearner(nn.Module):
@@ -22,7 +22,7 @@ class BeamLearner(nn.Module):
             f0=None, 
             c0=1540, 
             thetas=[0],
-            beta=1,
+            beta=0,
             rx_fnumber=1.9,
             max_shift=None,
             upscale_factor=1,
@@ -54,7 +54,7 @@ class BeamLearner(nn.Module):
         self.learn_phase = learn_phase
         if self.learn_phase:
             self.phase_feature_extractor = FeatExtractor(in_ch=in_ch+1, out_ch=in_ch)
-            self.interpol1d = linear_1d_grid
+            self.interpol1d = linear_1d #linear_1d_grid
             self.max_shift = max_shift if max_shift else 8
             for m in self.phase_feature_extractor.modules():
                 if isinstance(m, (nn.Conv2d, nn.Linear)):
@@ -74,13 +74,16 @@ class BeamLearner(nn.Module):
                 k = 2**4
                 self.slicing = Slicer(in_channels=len(self.tx_positions), k=k, lateral_dim=len(self.x_coords), slice_type=slice_type, device=self._device)
             self.super_resolve = fSPCN(upscale_factor, in_channels=k)
-        self.update_shift_params()
+        self.init_shift_params()
         self.to(self._device)
 
-    def update_shift_params(self):
+    def init_shift_params(self):
 
         # shift parameter update
-        self.delays = lambda i: delay(self.xx, self.zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta).swapaxes(0, 1).to(self._device)
+        if self.beta > 0:
+            self.delays = lambda i: delay_nonplanar(self.xx, self.zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta).swapaxes(0, 1).to(self._device)
+        else: 
+            self.delays = lambda i: delay_planar(self.xx, self.zz, self.tx_positions, self.thetas[i], self.c0).swapaxes(0, 1).to(self._device)
         self.shift_per_angle = lambda x, idx: shift_per_angle_stacked(x, self.delays(idx), self.t0, self.fs, self.f0)
         self.phase_coord_idcs = torch.arange(0, self.rx_sample_num)[:, None].repeat(1, 1, 1, len(self.tx_positions))
 
@@ -95,7 +98,7 @@ class BeamLearner(nn.Module):
         x_lin = torch.linspace(-1, 1, w)
         z_lin = torch.linspace(-1, 1, h)
         xx, zz = torch.meshgrid(x_lin, z_lin, indexing='xy')
-        a_map = torch.stack([delay(xx, zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta) for i in range(b*a)]).to(self._device)
+        a_map = torch.stack([delay_nonplanar(xx, zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta) for i in range(b*a)]).to(self._device)
         a_map = a_map.sum(-1)[:, None]
         
         # estimation for phase rectification

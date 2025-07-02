@@ -43,17 +43,20 @@ def bf_das_t(rf, param, compound_opt=True, stack_imaginary=False, db_opt=False):
 
     return bmode if db_opt else iq_frame
 
-def bf_das_rx_vector_split(signal, param, x, z, fnumber=1.9):
+def bf_das_rx_vector_split(signal, param, x, z, fnumber=1.9, beta=0):
 
     # get delays
-    taus = delay(x, z, param['xe'], param['theta'], param['c'])
+    if beta > 0:
+        taus = delay_nonplanar(x, z, param['xe'], param['theta'], param['c'], beta)
+    else:
+        taus = delay_planar(x, z, param['xe'], param['theta'], param['c'])
     shifted_signal = shift_per_angle(signal, taus, param['t0'], param['fs'], param['f0'])
     aperture_weights = fnumber_mask(x, z, param['xe'], fnumber=fnumber)
     bmode = integrate(shifted_signal, aperture_weights)
 
     return bmode
 
-def delay(x, z, tx_positions, theta=0, c0=1540, beta=1e-8):
+def delay_nonplanar(x, z, tx_positions, theta=0, c0=1540, beta=1e-8):
 
     # Virtual source (non-planar wave assumption)
     width = tx_positions[-1] - tx_positions[0]  # Extent of the phased-array
@@ -68,6 +71,18 @@ def delay(x, z, tx_positions, theta=0, c0=1540, beta=1e-8):
     drxs = torch.hypot(x[:, :, None] - tx_positions, z[:, :, None])
     taus = (dtx[:, :, None] + drxs) / c0
 
+    return taus
+
+def delay_planar(x, z, tx_positions, theta=0.0, c0=1540.0, *args, **kwargs):
+
+    # Transmit delay for plane wave: project along propagation direction
+    dtx = x * torch.sin(theta) + z * torch.cos(theta)
+
+    # Receive delay: Euclidean distance from each point (x, z) to each receiver element
+    drxs = torch.sqrt((x[:, :, None] - tx_positions[None, None, :])**2 + z[:, :, None]**2)
+
+    # Total delay
+    taus = (dtx[:, :, None] + drxs) / c0
     return taus
 
 def shift_per_angle(signal, taus, t0, fs, f0):
