@@ -59,7 +59,7 @@ if __name__ == '__main__':
         c0=dataset.param['c'],
         rx_fnumber=dataset.param['rx_fnumber'],
         thetas=[dataset.param['angles_list'][0]],
-        beta=2e-7,
+        beta=1e-4,
         x_coords=dataset.param['param_x'],
         z_coords=dataset.param['param_z'],
         upscale_factor=1,
@@ -70,9 +70,10 @@ if __name__ == '__main__':
     model.to(cfg.device)
 
     # training settings
-    optimizer = Adam(model.parameters(), lr=cfg.lr)
-    criterion = lambda x, y: torch.nn.functional.mse_loss(x, y)
-    scheduler = CosineAnnealingLR(optimizer, T_max=cfg.epochs)
+    if cfg.learn_phase or cfg.learn_apodization:
+        criterion = lambda x, y: torch.nn.functional.mse_loss(x, y)
+        optimizer = Adam(model.parameters(), lr=cfg.lr)
+        scheduler = CosineAnnealingLR(optimizer, T_max=cfg.epochs)
 
     train_step, val_step = 0, 0
     for e in range(cfg.epochs):
