@@ -53,7 +53,7 @@ if __name__ == '__main__':
         c0=dataset.param['c'],
         rx_fnumber=dataset.param['rx_fnumber'],
         thetas=[dataset.param['angles_list'][0]],
-        beta=1,
+        beta=2e-7,
         x_coords=dataset.param['param_x'],
         z_coords=dataset.param['param_z'],
         upscale_factor=1,
