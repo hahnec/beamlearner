@@ -134,8 +134,8 @@ if __name__ == '__main__':
                 if cfg.logging and e == cfg.epochs-1 and idx == 0:
                     for i in range(cfg.batch_size):
                         wb.log({
-                            'val_pred_img': wandb.Image(img_norm(log_norm(y[i, 0])).detach().cpu().numpy()),
-                            'val_truth_img': wandb.Image(img_norm(log_norm(gt[i, 0])).cpu().numpy()),
+                            'val_pred_img': wandb.Image(img_norm(log_norm(y[i, 0].detach().cpu().numpy()))),
+                            'val_truth_img': wandb.Image(img_norm(log_norm(gt[i, 0]).cpu().numpy())),
                             'val_step': val_step+i,
                         })                    
 
