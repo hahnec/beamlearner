@@ -177,6 +177,7 @@ class BeamLearner(nn.Module):
         self.z_coords = fn(self.z_coords)
         self.xx = fn(self.xx)
         self.zz = fn(self.zz)
+        self.tx_positions = fn(self.tx_positions)
 
         # if delays exists as a variable (not a function)
         import inspect
