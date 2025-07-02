@@ -80,10 +80,8 @@ class BeamLearner(nn.Module):
     def init_shift_params(self):
 
         # shift parameter update
-        if self.beta > 0:
-            self.delays = lambda i: delay_nonplanar(self.xx, self.zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta).swapaxes(0, 1).to(self._device)
-        else: 
-            self.delays = lambda i: delay_planar(self.xx, self.zz, self.tx_positions, self.thetas[i], self.c0).swapaxes(0, 1).to(self._device)
+        self.delay_fun = delay_nonplanar if self.beta > 0 else delay_planar
+        self.delays = lambda i: self.delay_fun(self.xx, self.zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta).swapaxes(0, 1)
         self.shift_per_angle = lambda x, idx: shift_per_angle_stacked(x, self.delays(idx), self.t0, self.fs, self.f0)
         self.phase_coord_idcs = torch.arange(0, self.rx_sample_num)[:, None].repeat(1, 1, 1, len(self.tx_positions))
 
@@ -95,10 +93,10 @@ class BeamLearner(nn.Module):
         x = x.view(-1, *x.shape[2:])
 
         # decoder mapping angle(s) to x-shaped output for angle-aware phase_feature_extractor
-        x_lin = torch.linspace(-1, 1, w)
-        z_lin = torch.linspace(-1, 1, h)
+        x_lin = torch.linspace(-1, 1, w).to(self._device)
+        z_lin = torch.linspace(-1, 1, h).to(self._device)
         xx, zz = torch.meshgrid(x_lin, z_lin, indexing='xy')
-        a_map = torch.stack([delay_nonplanar(xx, zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta) for i in range(b*a)]).to(self._device)
+        a_map = torch.stack([self.delay_fun(xx, zz, self.tx_positions, self.thetas[i], self.c0, beta=self.beta) for i in range(b*a)])
         a_map = a_map.sum(-1)[:, None]
         
         # estimation for phase rectification
