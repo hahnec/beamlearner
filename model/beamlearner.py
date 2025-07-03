@@ -54,8 +54,8 @@ class BeamLearner(nn.Module):
         self.learn_phase = learn_phase
         if self.learn_phase:
             self.phase_feature_extractor = FeatExtractor(in_ch=in_ch+1, out_ch=in_ch)
-            self.interpol1d = linear_1d #linear_1d_grid
-            self.max_shift = max_shift if max_shift else 8
+            self.interpol1d = linear_1d_grid
+            self.max_shift = max_shift if max_shift else 1
             for m in self.phase_feature_extractor.modules():
                 if isinstance(m, (nn.Conv2d, nn.Linear)):
                     nn.init.normal_(m.weight, mean=0.0, std=1e-2)
@@ -100,7 +100,7 @@ class BeamLearner(nn.Module):
         a_map = a_map.sum(-1)[:, None]
         
         # estimation for phase rectification
-        p = self.phase_feature_extractor(torch.cat([x, a_map], dim=1))[0] * self.max_shift
+        p = 2 * (self.phase_feature_extractor(torch.cat([x, a_map], dim=1))[0] - 0.5) * self.max_shift
 
         # shifting IQ data with deliberate 1-D interpolation (linear/cubic) decoupling transducers
         s = self.interpol1d(x, p + self.phase_coord_idcs)
