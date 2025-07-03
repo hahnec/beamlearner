@@ -12,6 +12,7 @@ from load_picmus import PicmusDataset
 from model.beamlearner import BeamLearner
 from model.fspcn import fSPCN
 from utils.transform import NormalizeVol
+import matplotlib.pyplot as plt
 
 img_norm = lambda x: (x-x.min())/(x.max()-x.min())
 
@@ -87,12 +88,11 @@ if __name__ == '__main__':
                 gh = batch[3].to(cfg.device)
 
                 # model process
-                model.thetas = angles
-                y, s, p, h = model(iq.swapaxes(1, 2))
+                y, s, p, h = model(iq.swapaxes(1, 2), thetas=angles)
 
                 # back-propagation
                 loss = criterion(y, gt) #* cfg.lambda_bf*100 + torch.mean(y.abs())
-                if cfg.upscale_factor > 1: loss += criterion(h, gh[:, 0])
+                if cfg.upscale_factor > 1: loss += criterion(h, gh)
                 loss.backward()
                 optimizer.step()
                 optimizer.zero_grad()
@@ -118,12 +118,11 @@ if __name__ == '__main__':
 
                 # model process
                 with torch.no_grad():
-                    model.thetas = angles
-                    y, s, p, h = model(iq.swapaxes(1, 2))
+                    y, s, p, h = model(iq.swapaxes(1, 2), thetas=angles)
 
                 # back-propagation
                 loss = criterion(y, gt)
-                if cfg.upscale_factor > 1: loss += criterion(h, gh[:, 0])
+                if cfg.upscale_factor > 1: loss += criterion(h, gh)
 
                 val_step += 1
                 pbar.update(cfg.batch_size)

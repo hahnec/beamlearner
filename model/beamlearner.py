@@ -2,17 +2,17 @@ import torch
 import torch.nn as nn
 import torch.nn.init as init
 import torch.nn.functional as F
+from typing import Union, List
 
 from model.u2net import U2NET, U2NETP
 from model.fspcn import fSPCN
 from model.slicing import Slicer
-from model.beamform import delay_nonplanar, delay_planar, shift_per_angle_stacked, fnumber_mask, linear_1d, linear_1d_grid, cubic_1d
+from model.beamform import delay_nonplanar, delay_planar, shift_per_angle_stacked, fnumber_mask, linear_1d_grid
 
 
 class BeamLearner(nn.Module):
     def __init__(self, 
             in_ch=2, 
-            out_ch=None, 
             tx_positions=None, 
             rx_sample_num=None, 
             x_coords=None, 
@@ -36,7 +36,7 @@ class BeamLearner(nn.Module):
         super(BeamLearner,self).__init__()
 
         self.tx_positions = torch.tensor(tx_positions)
-        self.thetas = torch.tensor(thetas)
+        self.thetas = thetas
         self.beta = beta
         self.fs = float(fs)
         self.t0 = float(t0)
@@ -58,7 +58,7 @@ class BeamLearner(nn.Module):
             self.max_shift = max_shift if max_shift else 1
             for m in self.phase_feature_extractor.modules():
                 if isinstance(m, (nn.Conv2d, nn.Linear)):
-                    nn.init.normal_(m.weight, mean=0.0, std=1e-2)
+                    nn.init.normal_(m.weight, mean=0.0, std=1e-3)
                     nn.init.zeros_(m.bias)
 
         # apodization
@@ -145,7 +145,9 @@ class BeamLearner(nn.Module):
 
         return y, f
 
-    def forward(self, x):
+    def forward(self, x, thetas: Union[List, torch.Tensor] = None):
+
+        if thetas: self.thetas = thetas
         
         # estimate phase shifts caused by speed-of-sound
         d, p = self.rectify_phase(x) if self.learn_phase else (x, None)
@@ -157,13 +159,6 @@ class BeamLearner(nn.Module):
         h = self.super_resolve(f) if self.upscale_factor > 1 else None
 
         return y, d, p, h
-
-    def zero_weights_init(self, model):
-        for m in model.modules():
-            if isinstance(m, torch.nn.Conv2d) or isinstance(m, torch.nn.ConvTranspose2d):
-                init.zeros_(m.weight)
-                if m.bias is not None:
-                    init.zeros_(m.bias)
 
     def _apply(self, fn):
         super(BeamLearner, self)._apply(fn)

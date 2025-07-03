@@ -1,3 +1,4 @@
+import math
 import torch
 
 
@@ -76,7 +77,7 @@ def delay_nonplanar(x, z, tx_positions, theta=0, c0=1540, beta=1e-8):
 def delay_planar(x, z, tx_positions, theta=0.0, c0=1540.0, *args, **kwargs):
 
     # Transmit delay for plane wave: project along propagation direction
-    dtx = x * torch.sin(theta) + z * torch.cos(theta)
+    dtx = x * math.sin(theta) + z * math.cos(theta)
 
     # Receive delay: Euclidean distance from each point (x, z) to each receiver element
     drxs = torch.sqrt((x[:, :, None] - tx_positions[None, None, :])**2 + z[:, :, None]**2)

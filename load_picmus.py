@@ -124,16 +124,19 @@ class PicmusDataset(Dataset):
 
         angle = self.param['angles_list'][idx]
         x = self.iq_data[:, idx][:, None]
-        g = self.img_data.mean(1).swapaxes(-2, -1)
+        g = self.img_data.mean(1, keepdims=True).swapaxes(-2, -1)
 
         gh = g
         if self.scale_factor > 1:
             # downscale
             x = safe_downsample(x, factor=self.scale_factor)
-            g = safe_downsample(g[:, None], factor=self.scale_factor)[:, 0]
+            g = safe_downsample(g, factor=self.scale_factor)
             # resize high resolution frame to multiple of downscaled version
             new_H, new_W = len(self.get_zcoords()) * self.scale_factor, len(self.get_xcoords()) * self.scale_factor
-            gh = F.interpolate(torch.from_numpy(gh[:, None]), size=(new_W, new_H), mode='bilinear', align_corners=False, antialias=True)[:, 0]
+            gh = F.interpolate(torch.from_numpy(gh), size=(new_W, new_H), mode='bilinear', align_corners=False, antialias=True)
+
+        # remove redundant dimensions (single channel for super-resolution GT)
+        g, gh = g[:, 0], gh[0, :]
 
         for t in self.transforms:
             x = t(x)
