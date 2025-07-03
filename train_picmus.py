@@ -112,8 +112,9 @@ if __name__ == '__main__':
 
                 # obtain data
                 iq = batch[0].to(cfg.device)
-                gt = batch[1].moveaxis(-2, -1).to(cfg.device)
+                gt = batch[1].to(cfg.device)
                 angles = batch[2].to(cfg.device)
+                gh = batch[3].to(cfg.device)
 
                 # model process
                 with torch.no_grad():
@@ -122,6 +123,7 @@ if __name__ == '__main__':
 
                 # back-propagation
                 loss = criterion(y, gt)
+                if cfg.upscale_factor > 1: loss += criterion(h, gh[:, 0])
 
                 val_step += 1
                 pbar.update(cfg.batch_size)
