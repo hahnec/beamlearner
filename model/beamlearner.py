@@ -147,7 +147,7 @@ class BeamLearner(nn.Module):
 
     def forward(self, x, thetas: Union[List, torch.Tensor] = None):
 
-        if thetas: self.thetas = thetas
+        if thetas is not None: self.thetas = thetas
         
         # estimate phase shifts caused by speed-of-sound
         d, p = self.rectify_phase(x) if self.learn_phase else (x, None)
