@@ -1,15 +1,37 @@
 import torch
 from torch.utils.data import Dataset, DataLoader
+import torch.nn.functional as F
 import h5py
 import numpy as np
 from pathlib import Path
 
 
+def safe_downsample(iq_data_np: np.ndarray, factor: int):
+    """
+    Downsamples complex IQ data safely with antialiasing.
+
+    Args:
+        iq_data_np: np.ndarray of shape (2, 1, H, W), float32
+        factor: int, spatial downscaling factor (must divide H and W)
+
+    Returns:
+        torch.Tensor: downsampled IQ data of shape (2, 1, H', W'), float32
+    """
+    iq_tensor = torch.from_numpy(iq_data_np)  # (2, 1, H, W)
+    C, B, H, W = iq_tensor.shape
+    new_H, new_W = H // factor, W // factor
+
+    # Downsample real and imaginary parts independently
+    downsampled = F.interpolate(iq_tensor, size=(new_H, new_W), mode='bilinear', align_corners=False, antialias=True)
+    return downsampled.numpy()
+
+
 class PicmusDataset(Dataset):
-    def __init__(self, root, sim_opt=True, res_opt=False, transforms=[]):
+    def __init__(self, root, sim_opt=True, res_opt=False, scale_factor=1, transforms=[]):
         self.root = Path(root)
         self.sim_opt = sim_opt
         self.res_opt = res_opt
+        self.scale_factor = scale_factor
         self.transforms = transforms
 
         self.param = {}
@@ -56,8 +78,8 @@ class PicmusDataset(Dataset):
             arr = next(iter(f['US'].values()))
             rf_real = arr['data']['real'][()]
             rf_imag = arr['data']['imag'][()]
-            self.rf_data = np.stack([rf_real, rf_imag], axis=0).astype(np.float32)
-            self.rf_data = self.rf_data.swapaxes(-2, -1)
+            self.iq_data = np.stack([rf_real, rf_imag], axis=0).astype(np.float32)
+            self.iq_data = self.iq_data.swapaxes(-2, -1)
 
             self.param['fs'] = float(arr['sampling_frequency'][()])
             self.param['f0'] = float(arr['modulation_frequency'][()])
@@ -76,19 +98,49 @@ class PicmusDataset(Dataset):
         with h5py.File(self.phantom_path, 'r') as f:
             _ = next(iter(f['US'].values()))  # Placeholder: not used in this Dataset
 
+    def get_tx_positions(self):
+        return self.resample(self.param['xe'])
+
+    def get_xcoords(self):
+        return self.resample(self.param['param_x'])
+
+    def get_zcoords(self):
+        return self.resample(self.param['param_z'])
+
+    def resample(self, coords):
+        
+        new_coords = coords
+        if self.scale_factor > 1:
+            x_min, x_max = coords[0], coords[-1]
+            new_num_positions = len(coords) // self.scale_factor
+            new_coords = np.linspace(x_min, x_max, new_num_positions, dtype=np.float32)
+
+        return new_coords
+
     def __len__(self):
         return len(self.param['angles_list'])
 
     def __getitem__(self, idx):
 
-        x = self.rf_data[:, idx][:, None]
-        g = self.img_data.mean(1)
+        angle = self.param['angles_list'][idx]
+        x = self.iq_data[:, idx][:, None]
+        g = self.img_data.mean(1).swapaxes(-2, -1)
+
+        gh = g
+        if self.scale_factor > 1:
+            # downscale
+            x = safe_downsample(x, factor=self.scale_factor)
+            g = safe_downsample(g[:, None], factor=self.scale_factor)[:, 0]
+            # resize high resolution frame to multiple of downscaled version
+            new_H, new_W = len(self.get_zcoords()) * self.scale_factor, len(self.get_xcoords()) * self.scale_factor
+            gh = F.interpolate(torch.from_numpy(gh[:, None]), size=(new_W, new_H), mode='bilinear', align_corners=False, antialias=True)[:, 0]
 
         for t in self.transforms:
             x = t(x)
             g = t(g)
+            gh = t(gh)
 
-        return torch.from_numpy(x), torch.from_numpy(g), self.param['angles_list'][idx]
+        return torch.from_numpy(x), torch.from_numpy(g), angle, gh
 
 if __name__ == '__main__':
 

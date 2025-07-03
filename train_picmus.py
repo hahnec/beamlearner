@@ -39,7 +39,7 @@ if __name__ == '__main__':
     np.random.seed(cfg.seed)
 
     root = './data/picmus/archive_to_download/database/'
-    dataset = PicmusDataset(root, sim_opt=True, res_opt=True, transforms=[lambda x: NormalizeVol()(x)])
+    dataset = PicmusDataset(root, sim_opt=True, res_opt=True, scale_factor=cfg.upscale_factor, transforms=[lambda x: NormalizeVol()(x)])
     angle_list = dataset.param['angles_list']
 
     # split into train and validation partitions
@@ -51,21 +51,20 @@ if __name__ == '__main__':
 
     # model settings
     model = BeamLearner(
-        tx_positions=torch.tensor(dataset.param['xe']).clone().detach(),
-        rx_sample_num=dataset.rf_data.shape[-2],
+        tx_positions=dataset.get_tx_positions(),
+        rx_sample_num=dataset.iq_data.shape[-2] // cfg.upscale_factor,
         t0=dataset.param['t0'],
-        fs=dataset.param['fs'],
+        fs=dataset.param['fs'] / cfg.upscale_factor,
         f0=dataset.param['f0'],
         c0=dataset.param['c'],
         rx_fnumber=dataset.param['rx_fnumber'],
         thetas=[dataset.param['angles_list'][0]],
         beta=0,
-        x_coords=dataset.param['param_x'],
-        z_coords=dataset.param['param_z'],
-        upscale_factor=1,
+        x_coords=dataset.get_xcoords(),
+        z_coords=dataset.get_zcoords(),
+        upscale_factor=cfg.upscale_factor,
         learn_phase=cfg.learn_phase,
         learn_apodization=cfg.learn_apodization,
-        #feature_extractor=fSPCN,
     )
     model.to(cfg.device)
 
@@ -83,15 +82,17 @@ if __name__ == '__main__':
 
                 # obtain data
                 iq = batch[0].to(cfg.device)
-                gt = batch[1].moveaxis(-2, -1).to(cfg.device)
+                gt = batch[1].to(cfg.device)
                 angles = batch[2].to(cfg.device)
+                gh = batch[3].to(cfg.device)
 
                 # model process
                 model.thetas = angles
                 y, s, p, h = model(iq.swapaxes(1, 2))
 
                 # back-propagation
-                loss = criterion(y, gt)
+                loss = criterion(y, gt) #* cfg.lambda_bf*100 + torch.mean(y.abs())
+                if cfg.upscale_factor > 1: loss += criterion(h, gh[:, 0])
                 loss.backward()
                 optimizer.step()
                 optimizer.zero_grad()
