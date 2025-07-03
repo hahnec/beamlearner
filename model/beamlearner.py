@@ -100,7 +100,7 @@ class BeamLearner(nn.Module):
         a_map = a_map.sum(-1)[:, None]
         
         # estimation for phase rectification
-        p = 2 * (self.phase_feature_extractor(torch.cat([x, a_map], dim=1))[0] - 0.5) * self.max_shift
+        p = 2 * (self.phase_feature_extractor(torch.cat([x, a_map], dim=1)) - 0.5) * self.max_shift
 
         # shifting IQ data with deliberate 1-D interpolation (linear/cubic) decoupling transducers
         s = self.interpol1d(x, p + self.phase_coord_idcs)
@@ -121,7 +121,7 @@ class BeamLearner(nn.Module):
             v = self.shift_per_angle(d[i], i).float()
             w = v.flatten(0, 1).permute(0, 3, 2, 1)
             if not self.integrate: fs.append(self.slicing(w.swapaxes(-2,-1)).clone())
-            if self.learn_apodization: w = w * self.apod_feat_extractor(w)[0]
+            if self.learn_apodization: w = w * self.apod_feat_extractor(w)
             w = w.permute(0, 3, 2, 1).view(v.shape)
             v = w * self.aperture_masks
             y = torch.sum(v, dim=-1).abs()
