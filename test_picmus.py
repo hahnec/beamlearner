@@ -49,7 +49,7 @@ def test_picmus(model, test_loader, cfg, wb):
 
     # fuse angles
     yc = torch.mean(torch.cat(y_angles), dim=0)
-    hc = torch.mean(torch.cat(h_angles), dim=0)
+    hc = torch.mean(torch.cat(h_angles), dim=0) if cfg.upscale_factor > 1 else torch.zeros_like(yc)
 
     if cfg.logging:
         wb.log({
