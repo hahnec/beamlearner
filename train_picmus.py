@@ -66,6 +66,7 @@ if __name__ == '__main__':
         upscale_factor=cfg.upscale_factor,
         learn_phase=cfg.learn_phase,
         learn_apodization=cfg.learn_apodization,
+        integrate=cfg.integrate,
     )
     model.to(cfg.device)
 
