@@ -152,7 +152,7 @@ if __name__ == '__main__':
     dir_checkpoint = Path('./ckpts/')
     dir_checkpoint.mkdir(parents=True, exist_ok=True)
     state_dict = model.state_dict()
-    torch.save(state_dict, str(dir_checkpoint / str('picmus_ckpt_epoch{}.pt'.format(e))))
+    torch.save(state_dict, str(dir_checkpoint / (wb.name+str('_ckpt_epoch{}.pt'.format(best_epoch)))))
 
     if cfg.logging:
         wandb.finish()

@@ -61,8 +61,7 @@ def delay_nonplanar(x, z, tx_positions, theta=0, c0=1540, beta=1e-8):
 
     # Virtual source (non-planar wave assumption)
     width = tx_positions[-1] - tx_positions[0]  # Extent of the phased-array
-    vsource = torch.tensor([-width * torch.cos(theta) * torch.sin(theta) / beta,
-                            -width * torch.cos(theta) ** 2 / beta])
+    vsource = [-width * math.cos(theta) * math.sin(theta) / beta, -width * math.cos(theta) ** 2 / beta]
 
     # Find transmit travel distances considering the virtual source
     dtx = torch.hypot(x - vsource[0], z - vsource[1]) - \
