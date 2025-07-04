@@ -123,7 +123,7 @@ class BeamLearner(nn.Module):
             if not self.integrate: fs.append(self.slicing(w.swapaxes(-2,-1)).clone())
             if self.learn_apodization: w = w * self.apod_feat_extractor(w)
             w = w.permute(0, 3, 2, 1).view(v.shape)
-            v = w * self.aperture_masks
+            v = w * self.aperture_masks if not self.learn_apodization else w
             y = torch.sum(v, dim=-1).abs()
             ys.append(y)
 
