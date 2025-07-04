@@ -155,9 +155,9 @@ if __name__ == '__main__':
 
                     # retrieve and prepare data
                     iq = batch[0].swapaxes(-2, -1).to(cfg.device)
-                    h_true = batch[3].to(cfg.device)
+                    h_true = batch[3].swapaxes(-2, -1).to(cfg.device)
                     gt_pts = batch[4]
-                    bmode_scales = (1, len(model.z_coords)/dataset.img_size[-2])
+                    bmode_scales = (len(model.z_coords)/dataset.img_size[-2], 1)
                     h_true = F.interpolate(h_true, scale_factor=bmode_scales, mode='bicubic', antialias=True)
                     h_true[h_true<0] = 0
                     h_blur = gaussian2d_blur(h_true.float(), kernel_size=9, sigma=1)
