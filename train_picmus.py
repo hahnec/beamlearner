@@ -44,7 +44,7 @@ if __name__ == '__main__':
     angle_list = dataset.param['angles_list']
 
     # split into train and validation partitions
-    n_val = int(len(dataset) * .1)
+    n_val = int(len(dataset) * 0.0)
     n_train = len(dataset) - n_val
     train_set, valid_set = random_split(dataset, [n_train, n_val], generator=torch.Generator().manual_seed(cfg.seed))
     train_loader = DataLoader(train_set, batch_size=cfg.batch_size, shuffle=True)
@@ -106,40 +106,41 @@ if __name__ == '__main__':
                         'train_step': train_step,
                     })
 
-        model.eval()
-        with tqdm(total=len(valid_loader), desc='Validation angles', unit='img') as pbar:
-            for idx, batch in enumerate(valid_loader):
+        if n_val > 0:
+            model.eval()
+            with tqdm(total=len(valid_loader), desc='Validation angles', unit='img') as pbar:
+                for idx, batch in enumerate(valid_loader):
 
-                # obtain data
-                iq = batch[0].to(cfg.device)
-                gt = batch[1].to(cfg.device)
-                angles = batch[2].to(cfg.device)
-                gh = batch[3].to(cfg.device)
+                    # obtain data
+                    iq = batch[0].to(cfg.device)
+                    gt = batch[1].to(cfg.device)
+                    angles = batch[2].to(cfg.device)
+                    gh = batch[3].to(cfg.device)
 
-                # model process
-                with torch.no_grad():
-                    y, s, p, h = model(iq.swapaxes(1, 2), thetas=angles)
+                    # model process
+                    with torch.no_grad():
+                        y, s, p, h = model(iq.swapaxes(1, 2), thetas=angles)
 
-                # back-propagation
-                loss = criterion(y, gt)
-                if cfg.upscale_factor > 1: loss += criterion(h, gh)
+                    # back-propagation
+                    loss = criterion(y, gt)
+                    if cfg.upscale_factor > 1: loss += criterion(h, gh)
 
-                val_step += 1
-                pbar.update(cfg.batch_size)
+                    val_step += 1
+                    pbar.update(cfg.batch_size)
 
-                if cfg.logging:
-                    wb.log({
-                        'val_loss': loss.item(),
-                        'val_step': val_step,
-                    })
-
-                if cfg.logging and e == cfg.epochs-1 and idx == 0:
-                    for i in range(cfg.batch_size):
+                    if cfg.logging:
                         wb.log({
-                            'val_pred_img': wandb.Image(img_norm(log_norm(y[i, 0].detach().cpu().numpy()))),
-                            'val_truth_img': wandb.Image(img_norm(log_norm(gt[i, 0].cpu().numpy()))),
-                            'val_step': val_step+i,
-                        })                    
+                            'val_loss': loss.item(),
+                            'val_step': val_step,
+                        })
+
+                    if cfg.logging and e == cfg.epochs-1 and idx == 0:
+                        for i in range(cfg.batch_size):
+                            wb.log({
+                                'val_pred_img': wandb.Image(img_norm(log_norm(y[i, 0].detach().cpu().numpy()))),
+                                'val_truth_img': wandb.Image(img_norm(log_norm(gt[i, 0].cpu().numpy()))),
+                                'val_step': val_step+i,
+                            })                    
 
         if cfg.logging:
             wb.log({
