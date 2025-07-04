@@ -180,6 +180,8 @@ if __name__ == '__main__':
                     y, d, p, h = model(x)
                     infer_time = time.process_time() - infer_start
 
+                    y, d, p, h = [normalize(el) for el in [y, d, p, h]]
+
                     if cfg.train:
                         # loss
                         rf_loss = cfg.lambda_rf * criterion(d.squeeze(), iq) if cfg.phase_augment else 0
