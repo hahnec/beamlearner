@@ -153,11 +153,11 @@ if __name__ == '__main__':
         dir_checkpoint = Path('./ckpts/')
         dir_checkpoint.mkdir(parents=True, exist_ok=True)
         state_dict = model.state_dict()
-        torch.save(state_dict, str(dir_checkpoint / (wb.name+str('_ckpt_epoch{}.pt'.format(best_epoch)))))
+        torch.save(state_dict, str(dir_checkpoint / (wb.name+str('_ckpt_epoch{}.pt'.format(e)))))
 
     # test inference
     test_set = PicmusDataset(root, sim_opt=True, res_opt=False, scale_factor=cfg.upscale_factor, transforms=[lambda x: NormalizeVol()(x)])
-    test_loader = DataLoader(test_set, batch_size=1, shuffle=False)
+    test_loader = DataLoader(test_set, batch_size=cfg.batch_size, shuffle=False)
     from test_picmus import test_picmus
     test_picmus(model, test_loader, cfg, wb)
 
