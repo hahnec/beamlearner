@@ -112,7 +112,7 @@ def shift_per_angle(signal, taus, t0, fs, f0):
 
     return signal_shifted
 
-def shift_per_angle_stacked(signal, taus, t0, fs, f0, method='cubic'):
+def shift_per_angle_stacked_(signal, taus, t0, fs, f0, method='linear'):
 
     b, c, h, w = signal.shape
     b, a, n, w = taus.shape if len(taus.shape) == 4 else (b, *taus.shape)
@@ -166,6 +166,53 @@ def shift_per_angle_stacked(signal, taus, t0, fs, f0, method='cubic'):
         signal_shifted = torch.stack([signal_shifted.real, signal_shifted.imag], dim=1)
 
     return signal_shifted
+
+def shift_per_angle_stacked(signal, taus, t0, fs, f0, method='linear'):
+    # signal: (B, C, H, W)
+    # taus: (B, A, N, W) or (B, N, W)
+
+    B, C, H, W = signal.shape
+    if len(taus.shape) == 4:
+        B_, A, N, W_ = taus.shape
+        assert B_ == B and W_ == W, "Mismatch between taus width and signal width"
+    elif len(taus.shape) == 3:
+        A, N, W_ = taus.shape
+        taus = taus.unsqueeze(0)
+        
+    # --- Step 1: compute normalized grid coordinates for grid_sample ---
+    idcs_tau = (taus - t0) * fs  # sample indices along H (time axis)
+    y = idcs_tau / (H - 1) * 2 - 1  # normalize to [-1, 1]
+
+    # dummy x: expand to match taus
+    x = torch.linspace(-1, 1, steps=W, device=taus.device)
+    x = x.view(1, 1, 1, W).expand(B, A, N, W)
+
+    # grid: (B*A*N, W, 2)
+    grid = torch.stack((x, y), dim=-1)           # (B, A, N, W, 2)
+    grid = grid.view(B * A * N, W, 2)            # flatten for grid_sample
+
+    # --- Step 2: prepare signal and repeat to match grid_sample batch ---
+    signal_exp = signal.unsqueeze(1).unsqueeze(2)  # (B,1,1,C,H,W)
+    signal_exp = signal_exp.expand(B, A, N, C, H, W)
+    signal_exp = signal_exp.reshape(-1, C, H, W)   # (B*A*N, C, H, W)
+
+    # --- Step 3: Interpolate using grid_sample ---
+    mode = 'bilinear' if method == 'linear' else 'bicubic'
+    sampled = torch.nn.functional.grid_sample(signal_exp, grid.unsqueeze(1), mode=mode,
+                            padding_mode='zeros', align_corners=True)
+    # output: (B*A*N, C, 1, W)
+    sampled = sampled.squeeze(2)  # -> (B*A*N, C, W)
+
+    # --- Step 4: Reshape back to (B, C, A, N, W) ---
+    sampled = sampled.view(B, A, N, C, W).permute(0, 3, 1, 2, 4)  # (B, C, A, N, W)
+
+    # --- Step 5: Convert to complex and shift in frequency ---
+    if C == 2:
+        shifted = torch.complex(sampled[:,0], sampled[:,1])
+        shifted = shifted * torch.exp(2j * torch.pi * f0 * taus)
+        sampled = torch.stack([shifted.real, shifted.imag], dim=1)  # (B, 2, A, N, W)
+
+    return sampled
 
 def linear_1d(signal, indices):
     b, c, h, w = signal.shape
