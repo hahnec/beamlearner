@@ -1,164 +1,118 @@
 import torch
+from torch.utils.data import Dataset, DataLoader
 import numpy as np
-import h5py
+import wandb
 from pathlib import Path
+from tqdm import tqdm
+from omegaconf import OmegaConf
 
-from model.beamform import load_rf_and_params
+from load_picmus import PicmusDataset
 from model.beamlearner import BeamLearner
 from utils.transform import NormalizeVol
 
-model_filename = None
-device = 'cpu'
 
-sim_opt = True
-res_opt = True
+def test_picmus(model, test_loader, cfg, wb):
 
-root = './data/picmus/archive_to_download/database/'
-if sim_opt:
-    if res_opt:
-        path = 'simulation/resolution_distorsion/'
-        name = 'resolution_distorsion_simu_dataset_iq.hdf5'
-    else:
-        path = 'simulation/contrast_speckle/'
-        name = 'contrast_speckle_simu_dataset_iq.hdf5'
-else:
-    if res_opt:
-        path = 'experiments/resolution_distorsion/'
-        name = 'resolution_distorsion_expe_dataset_iq.hdf5'
-    else:
-        path = 'experiments/contrast_speckle/'
-        name = 'contrast_speckle_expe_dataset_iq.hdf5'
+    criterion = lambda x, y: torch.nn.functional.mse_loss(x, y)
 
-param = {}
-
-with h5py.File(str(Path(root).parent / 'reconstructed_image' / path / name.replace('dataset_iq', 'img_from_iq')), 'r') as f:
-
-    # Get the data
-    dataset = f['US']
-    key2 = list(f['US'])
-    arr = f['US'][key2[0]]
-    result_keys = arr.keys()
-
-    g = np.array([arr['data']['real'][()], arr['data']['imag'][()]], dtype=np.float32).swapaxes(-2, -1)
-    waves_num = np.array(arr['number_plane_waves'])
-    rx_fnumber = float(np.array(arr['receive_f_number']))
-    tx_fnumber = float(np.array(arr['transmit_f_number']))
-    tx_apodization = np.array(arr['transmit_apodization_window'])
-
-with h5py.File(str(root+path+name.replace('dataset_iq.hdf5', 'phantom.hdf5')), 'r') as f:
-
-    # Get the data
-    key2 = list(f['US'])
-    arr = f['US'][key2[0]]
-
-with h5py.File(str(root+path+name), 'r') as f:
-
-    # Get the data
-    key2 = list(f['US'])
-    arr = f['US'][key2[0]]
-
-    rf = np.array([arr['data']['real'][()], arr['data']['imag'][()]], dtype=np.float32).swapaxes(-2, -1)
-    param['fs'] = float(arr['sampling_frequency'][()])
-    param['f0'] = float(arr['modulation_frequency'][()])    #param['fs']/5 #
-    param['t0'] = float(arr['initial_time'][()])
-    param['xe'] = np.asarray(arr['probe_geometry'][()][0])
-    param['c'] = float(arr['sound_speed'][()])
-    param['angles_list'] = list(arr['angles'])
-
-with h5py.File(str(root+path+name.replace('dataset_iq.hdf5', 'scan.hdf5')), 'r') as f:
-
-    # Get the data
-    key2 = list(f['US'])
-    arr = f['US'][key2[0]]
-    param['param_x'] = np.asarray(f['US'][key2[0]]['x_axis'], dtype=float)
-    param['param_z'] = np.asarray(f['US'][key2[0]]['z_axis'], dtype=float)
-
-if False:
-    # plot all 4 real-valued beamformed GTs separately
-    import matplotlib.pyplot as plt
-    for i in range(4):
-        plt.figure()
-        plt.imshow(g[0, i])
-    plt.show()
-
-x = torch.tensor(rf[None, ...]).float().permute(0,2,1,3,4)
-x = x.to(device)
-if True:
-    idx = 37-20
-    x = x[:, idx][:, None]
-    param['angles_list'] = [param['angles_list'][idx]]
-
-# interpolation in an attempt to close domain gap
-if False:
-    sample_ratio = 15625000 / 5208000
-    param['fs'] = 15625000
-    param['f0'] = 5208000
-
-# normalize amplitude data
-normalize = NormalizeVol()
-x, _ = normalize(x, torch.zeros_like(x))
-
-with torch.no_grad():
-    model = BeamLearner(
-        tx_positions=torch.tensor(param['xe']),
-        rx_sample_num=int(rf.shape[-2]),
-        t0=param['t0'],
-        fs=param['fs'],
-        f0=param['f0'],
-        c0=param['c'],
-        rx_fnumber=rx_fnumber,
-        thetas=param['angles_list'],
-        beta=1,
-        x_coords=param['param_x'],
-        z_coords=param['param_z'],
-        upscale_factor=1,
-        learn_phase=False,
-        learn_apodization=True if model_filename else False,
-        )
-
-    model.to(device=device)
-    if model_filename:
-        state_dict = torch.load(str('./ckpts/'+model_filename), map_location=device)
-        model.load_state_dict(state_dict)
     model.eval()
+    test_step = 0
+    y_angles, h_angles = [], []
+    with tqdm(total=len(test_loader), desc='Test angles', unit='img') as pbar:
+        for idx, batch in enumerate(test_loader):
 
-    #model.zero_weights_init(model.phase_feature_extractor)
+            # obtain data
+            iq = batch[0].to(cfg.device)
+            gt = batch[1].to(cfg.device)
+            angles = batch[2].to(cfg.device)
+            gh = batch[3].to(cfg.device)
 
-    y, s, p, h = model(x[..., :int(rf.shape[-2]), :])
+            # model process
+            with torch.no_grad():
+                y, s, p, h = model(iq.swapaxes(1, 2), thetas=angles)
 
-    # Rescale
-    #y = 20 * torch.log10(y)#.clamp(min=1e-10))
+            # back-propagation
+            loss = criterion(y, gt)
+            if cfg.upscale_factor > 1: loss += criterion(h, gh)
 
-    # Remove infs and NaNs
-    #y[torch.isnan(y) | torch.isinf(y)] = torch.min(y[torch.isfinite(y)])
+            test_step += 1
+            pbar.update(cfg.batch_size)
 
-    # Normalize
-    #y -= y.max()
+            if cfg.logging:
+                wb.log({
+                    'test_loss': loss.item(),
+                    'test_step': test_step,
+                })
 
-# merge transmit angles
-#p = p.mean(1)
+            y_angles.append(y)
+            h_angles.append(h)
 
-import matplotlib.pyplot as plt
-fig, axs = plt.subplots(1, 2)
-axs[0].imshow(g[0][0].squeeze(), vmin=g[0][0].min(), vmax=g[0][0].max(), cmap='gray')
-axs[1].imshow(y[0][0].T.detach().cpu().numpy().squeeze(), vmin=y[0][0].min(), vmax=y[0][0].max(), cmap='gray')
-#axs[2].imshow(h[0][0].T.detach().cpu().numpy().squeeze(), vmin=h[0][0].min(), vmax=h[0][0].max(), cmap='gray')
-axs[0].set_title('reference')
-axs[1].set_title('lo-res output')
-#axs[2].set_title('hi-res output')
-plt.show()
+    # fuse angles
+    yc = torch.mean(torch.stack(y_angles), dim=0)
+    hc = torch.mean(torch.stack(h_angles), dim=0)
 
-with h5py.File(str(Path(root).parent / 'reconstructed_image' / path / name.replace('dataset_iq', 'img_from_iq')), "a") as f:
-    f['US/US_DATASET0000/data/real'][0] = y[0, 0].float().numpy().astype('float32')
-    f['US/US_DATASET0000/data/imag'][0] = np.zeros_like(y[0, 1].float().numpy().astype('float32'))
-    #dset = f.create_dataset('US/US_DATASET0000/number_plane_waves', data=waves_num[0], dtype='f')
-    #dset = f.create_dataset('US/US_DATASET0000/receive_f_number', data=rx_fnumber, dtype='f')
-    #dset = f.create_dataset('US/US_DATASET0000/transmit_f_number', data=tx_fnumber, dtype='f')
+    if cfg.logging:
+        wb.log({
+            'yc': yc,
+            'hc': hc,
+            'gt': gt,
+            'gh': gh,
+            'test_step': test_step,
+        })
 
-# load saved file for testing purposes
-with h5py.File(str(Path(root).parent / 'reconstructed_image' / path / name.replace('dataset_iq', 'img_from_iq')), "r") as f:
-    # Get the data
-    key2 = list(f['US'])
-    arr = f['US'][key2[0]]
-    result_keys = list(arr['data'].keys())
-    g = np.array([arr['data']['real'][()], arr['data']['imag'][()]], dtype=np.float32).swapaxes(-2, -1)
+    return yc, hc, gt, gh
+
+
+if __name__ == '__main__':
+
+    # load configuration
+    cfg = OmegaConf.load('./config.yml')
+
+    # override loaded configuration with CLI arguments
+    cfg = OmegaConf.merge(cfg, OmegaConf.from_cli())
+
+    wb = None
+    if cfg.logging:
+        project = 'Picmus-INFER'
+        wb = wandb.init(project=project, resume='allow', anonymous='must')
+        wb.config.update(OmegaConf.to_container(cfg, resolve=True))
+
+    # for reproducibility
+    torch.manual_seed(cfg.seed)
+    np.random.seed(cfg.seed)
+
+    root = './data/picmus/archive_to_download/database/'
+    dataset = PicmusDataset(root, sim_opt=True, res_opt=True, scale_factor=cfg.upscale_factor, transforms=[lambda x: NormalizeVol()(x)])
+    angle_list = dataset.param['angles_list']
+    test_loader = DataLoader(dataset, batch_size=cfg.batch_size, shuffle=False)
+
+    # model settings
+    model = BeamLearner(
+        tx_positions=dataset.get_tx_positions(),
+        rx_sample_num=dataset.iq_data.shape[-2] // cfg.upscale_factor,
+        t0=dataset.param['t0'],
+        fs=dataset.param['fs'] / cfg.upscale_factor,
+        f0=dataset.param['f0'],
+        c0=dataset.param['c'],
+        rx_fnumber=dataset.param['rx_fnumber'],
+        thetas=[dataset.param['angles_list'][0]],
+        beta=0,
+        x_coords=dataset.get_xcoords(),
+        z_coords=dataset.get_zcoords(),
+        upscale_factor=cfg.upscale_factor,
+        learn_phase=cfg.learn_phase,
+        learn_apodization=cfg.learn_apodization,
+    )
+    model.to(cfg.device)
+
+    # checkpoint loading
+    if cfg.model_filename is not None:
+        ckpt_paths = [fn for fn in Path('./ckpts').iterdir() if fn.name.startswith(cfg.model_filename.split('.')[0])]
+        state_dict = torch.load(str(ckpt_paths[0]), map_location=cfg.device)
+        model.load_state_dict(state_dict)
+        logging.info(f'Model loaded from {cfg.model_filename}')
+
+    yc, hc, gt, gh = test_picmus(model, test_loader, cfg, wb)
+
+    if cfg.logging:
+        wandb.finish()
