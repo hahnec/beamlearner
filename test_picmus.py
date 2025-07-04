@@ -83,7 +83,7 @@ if __name__ == '__main__':
     np.random.seed(cfg.seed)
 
     root = './data/picmus/archive_to_download/database/'
-    dataset = PicmusDataset(root, sim_opt=True, res_opt=True, scale_factor=cfg.upscale_factor, transforms=[lambda x: NormalizeVol()(x)])
+    dataset = PicmusDataset(root, sim_opt=False, res_opt=True, scale_factor=cfg.upscale_factor, transforms=[lambda x: NormalizeVol()(x)])
     angle_list = dataset.param['angles_list']
     test_loader = DataLoader(dataset, batch_size=cfg.batch_size, shuffle=False)
 
