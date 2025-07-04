@@ -149,10 +149,11 @@ if __name__ == '__main__':
         scheduler.step()
 
     # checkpoint saving
-    dir_checkpoint = Path('./ckpts/')
-    dir_checkpoint.mkdir(parents=True, exist_ok=True)
-    state_dict = model.state_dict()
-    torch.save(state_dict, str(dir_checkpoint / (wb.name+str('_ckpt_epoch{}.pt'.format(best_epoch)))))
+    if cfg.epochs > 0:
+        dir_checkpoint = Path('./ckpts/')
+        dir_checkpoint.mkdir(parents=True, exist_ok=True)
+        state_dict = model.state_dict()
+        torch.save(state_dict, str(dir_checkpoint / (wb.name+str('_ckpt_epoch{}.pt'.format(best_epoch)))))
 
     # test inference
     test_set = PicmusDataset(root, sim_opt=True, res_opt=False, scale_factor=cfg.upscale_factor, transforms=[lambda x: NormalizeVol()(x)])
