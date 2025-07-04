@@ -9,6 +9,7 @@ from omegaconf import OmegaConf
 from load_picmus import PicmusDataset
 from model.beamlearner import BeamLearner
 from utils.transform import NormalizeVol
+from train_picmus import img_norm, log_norm
 
 
 def test_picmus(model, test_loader, cfg, wb):
@@ -53,10 +54,10 @@ def test_picmus(model, test_loader, cfg, wb):
 
     if cfg.logging:
         wb.log({
-            'yc': yc,
-            'hc': hc,
-            'gt': gt,
-            'gh': gh,
+            'test_ypred_img': wandb.Image(img_norm(log_norm(yc[0].detach().cpu().numpy()))),
+            'test_hpred_img': wandb.Image(img_norm(log_norm(hc[0].detach().cpu().numpy()))),
+            'test_ytruth_img': wandb.Image(img_norm(log_norm(gt[0].cpu().numpy()))),
+            'test_htruth_img': wandb.Image(img_norm(log_norm(gh[0].cpu().numpy()))),
             'test_step': test_step,
         })
 
@@ -84,7 +85,7 @@ if __name__ == '__main__':
     root = './data/picmus/archive_to_download/database/'
     dataset = PicmusDataset(root, sim_opt=True, res_opt=True, scale_factor=cfg.upscale_factor, transforms=[lambda x: NormalizeVol()(x)])
     angle_list = dataset.param['angles_list']
-    test_loader = DataLoader(dataset, batch_size=1, shuffle=False)
+    test_loader = DataLoader(dataset, batch_size=cfg.batch_size, shuffle=False)
 
     # model settings
     model = BeamLearner(
