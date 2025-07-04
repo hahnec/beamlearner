@@ -56,8 +56,8 @@ def test_picmus(model, test_loader, cfg, wb):
         wb.log({
             'test_ypred_img': wandb.Image(img_norm(log_norm(yc[0].detach().cpu().numpy()))),
             'test_hpred_img': wandb.Image(img_norm(log_norm(hc[0].detach().cpu().numpy()))),
-            'test_ytruth_img': wandb.Image(img_norm(log_norm(gt[0].cpu().numpy()))),
-            'test_htruth_img': wandb.Image(img_norm(log_norm(gh[0].cpu().numpy()))),
+            'test_ytruth_img': wandb.Image(img_norm(log_norm(gt[0, 0].cpu().numpy()))),
+            'test_htruth_img': wandb.Image(img_norm(log_norm(gh[0, 0].cpu().numpy()))),
             'test_step': test_step,
         })
 
