@@ -45,7 +45,7 @@ class BeamLearner(nn.Module):
         self.rx_sample_num = int(rx_sample_num) if rx_sample_num else len(z_coords)
         self.x_coords = x_coords if isinstance(x_coords, torch.Tensor) else torch.tensor(x_coords)
         self.z_coords = z_coords if isinstance(z_coords, torch.Tensor) else torch.tensor(z_coords)
-        self.xx, self.zz = [el.T for el in torch.meshgrid(self.x_coords, self.z_coords, indexing='ij')]
+        self.xx, self.zz = torch.meshgrid(self.x_coords, self.z_coords, indexing='ij')
         self._device = device
 
         FeatExtractor = U2NETP if feature_extractor is None else feature_extractor

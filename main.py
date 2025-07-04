@@ -111,7 +111,6 @@ if __name__ == '__main__':
     # model settings
     model = BeamLearner(
         in_ch=2,
-        out_ch=None,
         tx_positions=dataset.get_key('xe'), 
         rx_sample_num=dataset.img_size[-2], 
         x_coords=x_coords, 
@@ -138,7 +137,7 @@ if __name__ == '__main__':
 
     # training settings
     optimizer = Adam(model.parameters(), lr=cfg.lr)
-    criterion = lambda x, y: torch.mean((x-y)**2)
+    criterion = lambda x, y: torch.nn.functional.mse_loss(x, y)
     scheduler = CosineAnnealingLR(optimizer, T_max=cfg.epochs)
 
     step = 0
@@ -155,16 +154,17 @@ if __name__ == '__main__':
                     tic = time.process_time()
 
                     # retrieve and prepare data
-                    rf, h_true, gt_pts = batch[0], batch[3], batch[4]
-                    rf = rf.transpose(-2, -1).to(cfg.device)
-                    bmode_scales = (1, len(model.z_coords)/rf.shape[-2])
+                    iq = batch[0].swapaxes(-2, -1).to(cfg.device)
+                    h_true = batch[3].to(cfg.device)
+                    gt_pts = batch[4]
+                    bmode_scales = (1, len(model.z_coords)/dataset.img_size[-2])
                     h_true = F.interpolate(h_true, scale_factor=bmode_scales, mode='bicubic', antialias=True)
                     h_true[h_true<0] = 0
-                    h_blur = gaussian2d_blur(h_true.float().to(cfg.device), kernel_size=9, sigma=1)
+                    h_blur = gaussian2d_blur(h_true.float(), kernel_size=9, sigma=1)
                     if cfg.upscale_factor > 1:
                         y_blur = F.interpolate(h_blur, scale_factor=1/cfg.upscale_factor, mode='bicubic', antialias=True)
                         y_blur[y_blur<0] = 0
-                    else: 
+                    else:
                         y_blur = h_blur
                     h_true = h_true.mean(1)[:, None]
                     h_true /= h_true.max()
@@ -172,7 +172,7 @@ if __name__ == '__main__':
                     y_blur /= y_blur.max()
 
                     # augment phase aberration
-                    x, p_true = phase_shift(rf) if cfg.phase_augment else (rf, torch.zeros_like(rf))
+                    x, p_true = phase_shift(iq) if cfg.phase_augment else (iq, torch.zeros_like(iq))
 
                     # inference
                     infer_start = time.process_time()
@@ -181,7 +181,7 @@ if __name__ == '__main__':
 
                     if cfg.train:
                         # loss
-                        rf_loss = cfg.lambda_rf * criterion(d.squeeze(), rf)
+                        rf_loss = cfg.lambda_rf * criterion(d.squeeze(), iq) if cfg.phase_augment else 0
                         pe_loss = cfg.lambda_pe * criterion(p, p_true) if p is not None else 0
                         bf_loss = cfg.lambda_bf * criterion(y, y_blur)
                         loss = rf_loss + pe_loss + bf_loss
@@ -197,9 +197,9 @@ if __name__ == '__main__':
                         optimizer.zero_grad()
 
                     step += 1
-                    pbar.update(rf.shape[0])
+                    pbar.update(cfg.batch_size)
 
-                    #mask2predict = np.stack([normalize(y_blur[0][0].T.detach().cpu().numpy()), normalize(y[0][0].T.detach().cpu().numpy()),normalize(y_blur[0][0].T.detach().cpu().numpy())], axis=-1)
+                    #mask2predict = np.stack([normalize(y_blur[0][0].detach().cpu().numpy()), normalize(y[0][0].detach().cpu().numpy()),normalize(y_blur[0][0].detach().cpu().numpy())], axis=-1)
                     #plt.imshow(mask2predict)
 
                     nms_start = time.process_time()
@@ -212,11 +212,11 @@ if __name__ == '__main__':
                     pts_time = time.process_time() - pts_start
                     frame_time = time.process_time() - tic
 
-                    es_list.append(es_points[0].T)
-                    gt_list.append(gt_points[0].T)
+                    es_list.append(es_points[0])
+                    gt_list.append(gt_points[0])
                     
-                    y_np = y[0].sum(0).T.detach().cpu().numpy()
-                    h_np = h[0].sum(0).T.detach().cpu().numpy()
+                    y_np = y[0].sum(0).detach().cpu().numpy()
+                    h_np = h[0].sum(0).detach().cpu().numpy()
                     h_np[h_np<0] = 0
                     y_np = normalize(truncate_outliers(y_np))
                     h_np = normalize(truncate_outliers(h_np))
@@ -261,16 +261,16 @@ if __name__ == '__main__':
                 if e % 40 == 1:
                     widx = len(d[0])//2
                     wb.log({
-                        'rf_estimate_real': wandb.Image(normalize(d[0][widx,0].detach().cpu().numpy())),
-                        'rf_estimate_imag': wandb.Image(normalize(d[0][widx,1].detach().cpu().numpy())),
-                        'rf_distort_real': wandb.Image(normalize(x[0][widx,0].detach().cpu().numpy())),
-                        'rf_distort_imag': wandb.Image(normalize(x[0][widx,1].detach().cpu().numpy())),
-                        'rf_truth_real': wandb.Image(normalize(rf[0][widx,0].detach().cpu().numpy())),
-                        'rf_truth_imag': wandb.Image(normalize(rf[0][widx,1].detach().cpu().numpy())),
-                        'bmode_est_real': wandb.Image(normalize(y[0][0].T.detach().cpu().numpy())),
-                        'bmode_est_imag': wandb.Image(normalize(y[0][1].T.detach().cpu().numpy())),
-                        'bmode_tru_real': wandb.Image(normalize(y_blur[0][0].T.detach().cpu().numpy())),
-                        'bmode_tru_imag': wandb.Image(normalize(y_blur[0][1].T.detach().cpu().numpy())),
+                        'iq_estimate_real': wandb.Image(normalize(d[0][widx,0].detach().cpu().numpy())),
+                        'iq_estimate_imag': wandb.Image(normalize(d[0][widx,1].detach().cpu().numpy())),
+                        'iq_distort_real': wandb.Image(normalize(x[0][widx,0].detach().cpu().numpy())),
+                        'iq_distort_imag': wandb.Image(normalize(x[0][widx,1].detach().cpu().numpy())),
+                        'iq_truth_real': wandb.Image(normalize(iq[0][widx,0].detach().cpu().numpy())),
+                        'iq_truth_imag': wandb.Image(normalize(iq[0][widx,1].detach().cpu().numpy())),
+                        'bmode_est_real': wandb.Image(normalize(y[0][0].detach().cpu().numpy())),
+                        'bmode_est_imag': wandb.Image(normalize(y[0][1].detach().cpu().numpy())),
+                        'bmode_tru_real': wandb.Image(normalize(y_blur[0][0].detach().cpu().numpy())),
+                        'bmode_tru_imag': wandb.Image(normalize(y_blur[0][1].detach().cpu().numpy())),
                     })
                     if cfg.learn_phase:
                         wb.log({
@@ -281,8 +281,8 @@ if __name__ == '__main__':
                         })
                     if cfg.upscale_factor > 1:
                         wb.log({
-                            'hr_estimate': wandb.Image(normalize(h[0, 0].T.detach().cpu().numpy())),
-                            'hr_truth': wandb.Image(normalize(h_blur[0, 0].T.detach().cpu().numpy())),
+                            'hr_estimate': wandb.Image(normalize(h[0, 0].detach().cpu().numpy())),
+                            'hr_truth': wandb.Image(normalize(h_blur[0, 0].detach().cpu().numpy())),
                         })
 
             # update learning rate after each epoch
