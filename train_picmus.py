@@ -46,12 +46,9 @@ if __name__ == '__main__':
     # split into train and validation partitions
     n_val = int(len(dataset) * 0.0)
     n_train = len(dataset) - n_val
-    if n_val > 0:
-        train_set, valid_set = random_split(dataset, [n_train, n_val], generator=torch.Generator().manual_seed(cfg.seed))
-        valid_loader = DataLoader(valid_set, batch_size=cfg.batch_size, shuffle=True)
+    train_set, valid_set = random_split(dataset, [n_train, n_val], generator=torch.Generator().manual_seed(cfg.seed))
     train_loader = DataLoader(train_set, batch_size=cfg.batch_size, shuffle=True)
-    
-
+    if n_val > 0: valid_loader = DataLoader(valid_set, batch_size=cfg.batch_size, shuffle=True)
 
     # model settings
     model = BeamLearner(
