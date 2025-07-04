@@ -37,7 +37,7 @@ class PicmusDataset(Dataset):
         self.param = {}
         self._resolve_paths()
         self._load_data()
-        self._transform()
+        #self._transform_all()
 
     def _resolve_paths(self):
         if self.sim_opt:
@@ -60,7 +60,7 @@ class PicmusDataset(Dataset):
         self.phantom_path = self.root / self.path / self.name.replace('dataset_iq.hdf5', 'phantom.hdf5')
         self.scan_path = self.root / self.path / self.name.replace('dataset_iq.hdf5', 'scan.hdf5')
 
-    def _transform(self):
+    def _transform_all(self):
 
         for t in self.transforms:
             self.img_data = t(self.img_data)
@@ -144,6 +144,11 @@ class PicmusDataset(Dataset):
 
         # remove redundant dimensions (single channel for super-resolution GT)
         g, gh = g[:, 0], gh[0, :]
+
+        for t in self.transforms:
+            x = t(x)
+            g = t(g)
+            gh = t(gh)
 
         return torch.from_numpy(x), torch.from_numpy(g), angle, gh
 
