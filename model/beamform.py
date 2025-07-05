@@ -177,7 +177,7 @@ def shift_per_angle_stacked(signal, taus, t0, fs, f0, method='linear'):
         assert B_ == B and W_ == W, "Mismatch between taus width and signal width"
     elif len(taus.shape) == 3:
         A, N, W_ = taus.shape
-        taus = taus.unsqueeze(0)
+        taus = taus.unsqueeze(0).repeat(B, 1, 1, 1)
         
     # --- Step 1: compute normalized grid coordinates for grid_sample ---
     idcs_tau = (taus - t0) * fs  # sample indices along H (time axis)
