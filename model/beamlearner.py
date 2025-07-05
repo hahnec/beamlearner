@@ -35,7 +35,7 @@ class BeamLearner(nn.Module):
         ):
         super(BeamLearner,self).__init__()
 
-        self.tx_positions = torch.tensor(tx_positions)
+        self.tx_positions = tx_positions.to(dtype=torch.float32) if isinstance(tx_positions, torch.Tensor) else torch.tensor(tx_positions, dtype=torch.float32)
         self.thetas = thetas
         self.beta = beta
         self.fs = float(fs)
