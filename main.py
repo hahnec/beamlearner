@@ -180,7 +180,7 @@ if __name__ == '__main__':
                     y, d, p, h = model(x)
                     infer_time = time.process_time() - infer_start
 
-                    y, d, p, h = [normalize(el) for el in [y, d, p, h]]
+                    y, d, p, h = [normalize(el) if el is not None else None for el in [y, d, p, h]]
 
                     if cfg.train:
                         # loss

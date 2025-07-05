@@ -3,6 +3,7 @@ import torch.nn as nn
 import torch.nn.init as init
 import torch.nn.functional as F
 from typing import Union, List
+from iunets import iUNet
 
 from model.u2net import U2NET, U2NETP
 from model.fspcn import fSPCN
@@ -35,7 +36,7 @@ class BeamLearner(nn.Module):
         ):
         super(BeamLearner,self).__init__()
 
-        self.tx_positions = torch.tensor(tx_positions)
+        self.tx_positions = tx_positions.to(dtype=torch.float32) if isinstance(tx_positions, torch.Tensor) else torch.tensor(tx_positions, dtype=torch.float32)
         self.thetas = thetas
         self.beta = beta
         self.fs = float(fs)
@@ -49,6 +50,7 @@ class BeamLearner(nn.Module):
         self._device = device
 
         FeatExtractor = U2NETP if feature_extractor is None else feature_extractor
+        FeatExtractor = iUNet if feature_extractor is None else feature_extractor
 
         # phase correction
         self.learn_phase = learn_phase
@@ -63,8 +65,9 @@ class BeamLearner(nn.Module):
 
         # apodization
         self.learn_apodization = learn_apodization
-        self.aperture_masks = fnumber_mask(self.xx, self.zz, self.tx_positions, fnumber=rx_fnumber).swapaxes(0, 1).repeat(1, in_ch, 1,1,1)
-        self.apod_feat_extractor = FeatExtractor(in_ch=len(self.tx_positions), out_ch=len(self.tx_positions)) if self.learn_apodization else lambda x: self.aperture_masks
+        self.aperture_masks = fnumber_mask(self.xx, self.zz, self.tx_positions, fnumber=rx_fnumber).swapaxes(0, 1).repeat(1, in_ch, 1, 1, 1)
+        #self.apod_feat_extractor = FeatExtractor(in_ch=len(self.tx_positions), out_ch=len(self.tx_positions)) if self.learn_apodization else lambda x: self.aperture_masks
+        self.apod_feat_extractor = FeatExtractor(in_channels=len(self.tx_positions), architecture=(2,2,2,2), dim=2) if self.learn_apodization else lambda x: self.aperture_masks
         self.integrate = integrate
 
         # super-resolution
@@ -123,7 +126,7 @@ class BeamLearner(nn.Module):
             if not self.integrate: fs.append(self.slicing(w.swapaxes(-2,-1)).clone())
             if self.learn_apodization: w = w * self.apod_feat_extractor(w)
             w = w.permute(0, 3, 2, 1).view(v.shape)
-            v = w * self.aperture_masks if not self.learn_apodization else w
+            v = w * self.aperture_masks #if not self.learn_apodization else w
             y = torch.sum(v, dim=-1).abs()
             ys.append(y)
 
