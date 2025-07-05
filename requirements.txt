@@ -8,3 +8,4 @@ wandb
 torchvision
 torchinfo
 scikit-learn
+iunets
