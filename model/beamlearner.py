@@ -44,8 +44,8 @@ class BeamLearner(nn.Module):
         self.f0 = float(f0)
         self.c0 = float(c0)
         self.rx_sample_num = int(rx_sample_num) if rx_sample_num else len(z_coords)
-        self.x_coords = x_coords.to(dtype=torch.float32) if isinstance(x_coords, torch.Tensor) else torch.tensor(x_coords, dtype=torch.float32)
-        self.z_coords = z_coords.to(dtype=torch.float32) if isinstance(z_coords, torch.Tensor) else torch.tensor(z_coords, dtype=torch.float32)
+        self.x_coords = x_coords if isinstance(x_coords, torch.Tensor) else torch.tensor(x_coords)
+        self.z_coords = z_coords if isinstance(z_coords, torch.Tensor) else torch.tensor(z_coords)
         self.xx, self.zz = torch.meshgrid(self.x_coords, self.z_coords, indexing='ij')
         self._device = device
 
