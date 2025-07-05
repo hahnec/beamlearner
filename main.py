@@ -137,9 +137,10 @@ if __name__ == '__main__':
     model.train() if cfg.train else model.eval()
 
     # training settings
-    optimizer = Adam(model.parameters(), lr=cfg.lr)
     criterion = lambda x, y: torch.nn.functional.mse_loss(x, y)
-    scheduler = CosineAnnealingLR(optimizer, T_max=cfg.epochs)
+    if cfg.train:
+        optimizer = Adam(model.parameters(), lr=cfg.lr)
+        scheduler = CosineAnnealingLR(optimizer, T_max=cfg.epochs)
 
     step = 0
     for e in range(cfg.epochs if cfg.train else 1):
