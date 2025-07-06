@@ -9,7 +9,6 @@ from model.u2net import U2NET, U2NETP
 from model.fspcn import fSPCN
 from model.slicing import Slicer
 from model.beamform import delay_nonplanar, delay_planar, shift_per_angle_stacked, fnumber_mask, linear_1d_grid
-from utils.norm import batch_normalize
 
 
 class BeamLearner(nn.Module):
@@ -140,7 +139,8 @@ class BeamLearner(nn.Module):
             f = f / f.abs().max(2, keepdim=True)[0].max(3, keepdim=True)[0]
             f = f + y.sum(1, keepdim=True) / y.sum(1).max()
         else:
-            f = batch_normalize(y).sum(1, keepdim=True) / y.sum(1).max()
+            f = (y).sum(1, keepdim=True)
+            f = f / f.max()
 
         return y, f
 
