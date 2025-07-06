@@ -177,6 +177,7 @@ def shift_per_angle_stacked(signal, taus, t0, fs, f0, method='linear'):
         assert B_ == B and W_ == W, "Mismatch between taus width and signal width"
     elif len(taus.shape) == 3:
         A, N, W_ = taus.shape
+        assert W_ == W, "Mismatch between taus width and signal width"
         taus = taus.unsqueeze(0)
         
     # --- Step 1: compute normalized grid coordinates for grid_sample ---
@@ -188,7 +189,7 @@ def shift_per_angle_stacked(signal, taus, t0, fs, f0, method='linear'):
     x = x.view(1, 1, 1, W).expand(B, A, N, W)
 
     # grid: (B*A*N, W, 2)
-    grid = torch.stack((x, y), dim=-1)           # (B, A, N, W, 2)
+    grid = torch.stack((x, y.expand(B, A, N, W)), dim=-1)           # (B, A, N, W, 2)
     grid = grid.view(B * A * N, W, 2)            # flatten for grid_sample
 
     # --- Step 2: prepare signal and repeat to match grid_sample batch ---
