@@ -112,7 +112,7 @@ def shift_per_angle(signal, taus, t0, fs, f0):
 
     return signal_shifted
 
-def shift_per_angle_stacked_(signal, taus, t0, fs, f0, method='linear'):
+def shift_per_angle_stacked(signal, taus, t0, fs, f0, method='linear'):
 
     b, c, h, w = signal.shape
     b, a, n, w = taus.shape if len(taus.shape) == 4 else (b, *taus.shape)
@@ -167,7 +167,7 @@ def shift_per_angle_stacked_(signal, taus, t0, fs, f0, method='linear'):
 
     return signal_shifted
 
-def shift_per_angle_stacked(signal, taus, t0, fs, f0, method='linear'):
+def shift_per_angle_stacked_(signal, taus, t0, fs, f0, method='linear'):
     # signal: (B, C, H, W)
     # taus: (B, A, N, W) or (B, N, W)
 
@@ -182,14 +182,14 @@ def shift_per_angle_stacked(signal, taus, t0, fs, f0, method='linear'):
         
     # --- Step 1: compute normalized grid coordinates for grid_sample ---
     idcs_tau = (taus - t0) * fs  # sample indices along H (time axis)
-    y = idcs_tau / (H - 1) * 2 - 1  # normalize to [-1, 1]
+    y = idcs_tau.expand(B, A, N, W) / (H - 1) * 2 - 1  # normalize to [-1, 1]
 
     # dummy x: expand to match taus
     x = torch.linspace(-1, 1, steps=W, device=taus.device)
     x = x.view(1, 1, 1, W).expand(B, A, N, W)
 
     # grid: (B*A*N, W, 2)
-    grid = torch.stack((x, y.expand(B, A, N, W)), dim=-1)           # (B, A, N, W, 2)
+    grid = torch.stack((x, y), dim=-1)           # (B, A, N, W, 2)
     grid = grid.view(B * A * N, W, 2)            # flatten for grid_sample
 
     # --- Step 2: prepare signal and repeat to match grid_sample batch ---
