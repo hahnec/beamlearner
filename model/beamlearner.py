@@ -30,7 +30,8 @@ class BeamLearner(nn.Module):
             device='cpu',
             learn_phase=True,
             learn_apodization=True,
-            learn_rx_fusion=True,
+            learn_rx_fusion=False,
+            learn_tx_fusion=True,
             integrate=True,
             slice_type=True,
             feature_extractor=None,
@@ -69,6 +70,7 @@ class BeamLearner(nn.Module):
         self.aperture_masks = fnumber_mask(self.xx, self.zz, self.tx_positions, fnumber=rx_fnumber).swapaxes(0, 1).repeat(1, in_ch, 1, 1, 1)
         self.apod_feat_extractor = FeatExtractor(in_ch=len(self.tx_positions), out_ch=len(self.tx_positions)) if self.learn_apodization else lambda x: self.aperture_masks
         self.rx_merger = FeatExtractor(in_ch=len(self.tx_positions), out_ch=1) if learn_rx_fusion else lambda x: torch.sum(x, dim=1, keepdim=True).abs()
+        self.tx_merger = FeatExtractor(in_ch=len(self.thetas), out_ch=1) if learn_tx_fusion else lambda x: torch.mean(x, dim=0)
         self.integrate = integrate
 
         # super-resolution
@@ -129,11 +131,10 @@ class BeamLearner(nn.Module):
             w = w.permute(0, 3, 2, 1).view(v.shape)
             v = w * self.aperture_masks #if not self.learn_apodization else w
             y = self.rx_merger(v.flatten(0, 1).permute(0,3,1,2)).squeeze(1).reshape(b, 2, len(self.z_coords), len(self.x_coords))
-            y += torch.sum(v, dim=-1).abs()
             ys.append(y)
 
-        # merge transmit angles (dim 0)
-        y = torch.stack(ys).mean(0) if len(d) > 1 else ys[0]
+        # merge transmit angles (and imaginary number)
+        y = self.tx_merger(torch.stack(ys).flatten(1, 2).permute(1,0,2,3)).squeeze(1).view(b, 2, len(self.z_coords), len(self.x_coords)) if len(d) > 1 else ys[0]
 
         # batched image normalization
         min_val = y.min(-1, keepdim=True)[0].min(-2, keepdim=True)[0]
