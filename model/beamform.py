@@ -195,6 +195,7 @@ def shift_per_angle_stacked(signal, taus, t0, fs, f0, method='linear'):
     signal_exp = signal.unsqueeze(1).unsqueeze(2)  # (B,1,1,C,H,W)
     signal_exp = signal_exp.expand(B, A, N, C, H, W)
     signal_exp = signal_exp.reshape(-1, C, H, W)   # (B*A*N, C, H, W)
+    if signal_exp.dtype != grid.dtype: signal_exp = signal_exp.to(grid.dtype)
 
     # --- Step 3: Interpolate using grid_sample ---
     mode = 'bilinear' if method == 'linear' else 'bicubic'
