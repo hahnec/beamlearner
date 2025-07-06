@@ -133,13 +133,18 @@ class BeamLearner(nn.Module):
         # merge transmit angles (dim 0)
         y = torch.stack(ys).mean(0) if len(d) > 1 else ys[0]
 
+        # batched image normalization
+        min_val = y.min(-1, keepdim=True)[0].min(-2, keepdim=True)[0]
+        max_val = y.max(-1, keepdim=True)[0].max(-2, keepdim=True)[0]
+        y = (y-min_val)/(max_val-min_val)
+
         # sliced feature handling
         if not self.integrate:
             f = torch.stack(fs).sum(0).view(b, 2, self.slicing.k, len(self.x_coords), len(self.z_coords)).sum(1)
             f = f / f.abs().max(2, keepdim=True)[0].max(3, keepdim=True)[0]
             f = f + y.sum(1, keepdim=True) / y.sum(1).max()
         else:
-            f = (y).sum(1, keepdim=True)
+            f = y.sum(1, keepdim=True)
             f = f / f.abs().max(-1, keepdim=True)[0].max(-2, keepdim=True)[0]
 
         return y, f

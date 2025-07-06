@@ -88,7 +88,6 @@ if __name__ == '__main__':
     phase_shift = PhaseShifter(coords=dataset.get_key('param_z'), max_shift=cfg.max_shift)
     
     # data load configuration
-    if not cfg.train: cfg.batch_size = 1
     loader_args = dict(batch_size=cfg.batch_size, collate_fn=collate_fn, num_workers=min(4, os.cpu_count()), pin_memory=True)
     if cfg.train:
         # split into train and validation partitions
