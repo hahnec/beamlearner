@@ -140,7 +140,7 @@ class BeamLearner(nn.Module):
             f = f + y.sum(1, keepdim=True) / y.sum(1).max()
         else:
             f = (y).sum(1, keepdim=True)
-            f = f / f.max()
+            f = f / f.abs().max(-1, keepdim=True)[0].max(-2, keepdim=True)[0]
 
         return y, f
 
