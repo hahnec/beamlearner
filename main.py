@@ -28,6 +28,7 @@ from utils.metrics import align_points, get_pala_error
 from utils.threshold import estimate_threshold
 from utils.ulm_render import render_ulm_frame, tracks2img
 from utils.srgb_conv import srgb_conv
+from utils.norm import batch_normalize
 
 
 normalize = lambda x: (x-x.min())/(x.max()-x.min()) if x.max()-x.min() > 0 else x-x.min()
@@ -181,7 +182,7 @@ if __name__ == '__main__':
                     y, d, p, h = model(x)
                     infer_time = time.process_time() - infer_start
 
-                    y, d, p, h = [normalize(el) if el is not None else None for el in [y, d, p, h]]
+                    y, d, p, h = [batch_normalize(el) if el is not None else None for el in [y, d, p, h]]
 
                     if cfg.train:
                         # loss
