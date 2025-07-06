@@ -3,7 +3,7 @@ import torch.nn as nn
 import torch.nn.init as init
 import torch.nn.functional as F
 from typing import Union, List
-from iunets import iUNet
+from segmentation_models_pytorch import Unet
 
 from model.u2net import U2NET, U2NETP
 from model.fspcn import fSPCN
@@ -51,13 +51,13 @@ class BeamLearner(nn.Module):
         self.xx, self.zz = torch.meshgrid(self.x_coords, self.z_coords, indexing='ij')
         self._device = device
 
-        FeatExtractor = iUNet if feature_extractor is None else feature_extractor
         FeatExtractor = U2NETP if feature_extractor is None else feature_extractor
+        FeatExtractor = lambda x: Unet(encoder_name='resnet34', activation='sigmoid', **x) if feature_extractor is None else feature_extractor
 
         # phase correction
         self.learn_phase = learn_phase
         if self.learn_phase:
-            self.phase_feature_extractor = FeatExtractor(in_ch=in_ch+1, out_ch=in_ch)
+            self.phase_feature_extractor = FeatExtractor(in_channels=in_ch+1, classes=in_ch)
             self.interpol1d = linear_1d_grid
             self.max_shift = max_shift if max_shift else 1
             for m in self.phase_feature_extractor.modules():
@@ -68,10 +68,16 @@ class BeamLearner(nn.Module):
         # apodization
         self.learn_apodization = learn_apodization
         self.aperture_masks = fnumber_mask(self.xx, self.zz, self.tx_positions, fnumber=rx_fnumber).swapaxes(0, 1).repeat(1, in_ch, 1, 1, 1)
-        self.apod_feat_extractor = FeatExtractor(in_ch=len(self.tx_positions), out_ch=len(self.tx_positions)) if self.learn_apodization else lambda x: self.aperture_masks
-        self.rx_merger = FeatExtractor(in_ch=len(self.tx_positions), out_ch=1) if learn_rx_fusion else lambda x: torch.sum(x, dim=1, keepdim=True).abs()
-        self.tx_merger = FeatExtractor(in_ch=len(self.thetas), out_ch=1) if learn_tx_fusion else lambda x: torch.mean(x, dim=0)
+        self.apod_feat_extractor = FeatExtractor({'in_channels': len(self.tx_positions), 'classes': len(self.tx_positions)}) if self.learn_apodization else lambda x: self.aperture_masks
+        self.rx_merger = FeatExtractor({'in_channels': len(self.thetas), 'classes': 1}) if learn_rx_fusion else lambda x: torch.sum(x, dim=1, keepdim=True).abs()
+        self.tx_merger = FeatExtractor({'in_channels': len(self.thetas), 'classes': 1}) if learn_tx_fusion else lambda x: torch.mean(x, dim=0)
         self.integrate = integrate
+
+        if learn_rx_fusion:
+            for m in self.rx_merger.modules():
+                if isinstance(m, (nn.Conv2d, nn.Linear)):
+                    nn.init.normal_(m.weight, mean=0.0, std=1e-2)
+                    nn.init.zeros_(m.bias)
 
         # super-resolution
         self.upscale_factor, k = int(upscale_factor), 1
