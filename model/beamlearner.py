@@ -73,12 +73,6 @@ class BeamLearner(nn.Module):
         self.tx_merger = FeatExtractor({'in_channels': len(self.thetas), 'classes': 1}) if learn_tx_fusion else lambda x: torch.mean(x, dim=0)
         self.integrate = integrate
 
-        if learn_rx_fusion:
-            for m in self.rx_merger.modules():
-                if isinstance(m, (nn.Conv2d, nn.Linear)):
-                    nn.init.normal_(m.weight, mean=0.0, std=1e-2)
-                    nn.init.zeros_(m.bias)
-
         # super-resolution
         self.upscale_factor, k = int(upscale_factor), 1
         if self.upscale_factor > 1:
