@@ -69,7 +69,7 @@ class BeamLearner(nn.Module):
         self.learn_apodization = learn_apodization
         self.aperture_masks = fnumber_mask(self.xx, self.zz, self.tx_positions, fnumber=rx_fnumber).swapaxes(0, 1).repeat(1, in_ch, 1, 1, 1)
         self.apod_feat_extractor = FeatExtractor({'in_channels': len(self.tx_positions), 'classes': len(self.tx_positions)}) if self.learn_apodization else lambda x: self.aperture_masks
-        self.rx_merger = FeatExtractor({'in_channels': len(self.thetas), 'classes': 1}) if learn_rx_fusion else lambda x: torch.sum(x, dim=1, keepdim=True).abs()
+        self.rx_merger = FeatExtractor({'in_channels': len(self.tx_positions), 'classes': 1}) if learn_rx_fusion else lambda x: torch.sum(x, dim=1, keepdim=True).abs()
         self.tx_merger = FeatExtractor({'in_channels': len(self.thetas), 'classes': 1}) if learn_tx_fusion else lambda x: torch.mean(x, dim=0)
         self.integrate = integrate
 
