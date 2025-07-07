@@ -28,7 +28,7 @@ class BeamLearner(nn.Module):
             max_shift=None,
             upscale_factor=1,
             device='cpu',
-            learn_phase=True,
+            learn_phase=False,
             learn_apodization=True,
             learn_rx_fusion=False,
             learn_tx_fusion=True,
