@@ -24,7 +24,7 @@ from data.pala_dataset.utils.collate_fn_rf import collate_fn
 from utils.transform import ArgsToTensor, NormalizeVol
 from utils.gaussian2d_blur import gaussian2d_blur
 from utils.nms import non_max_supp_torch
-from utils.metrics import align_points, get_pala_error
+from utils.metrics import align_points, get_pala_error, localization_errors, pool_localization_errors
 from utils.threshold import estimate_threshold
 from utils.ulm_render import render_ulm_frame, tracks2img
 from utils.srgb_conv import srgb_conv
@@ -105,6 +105,7 @@ if __name__ == '__main__':
 
     y_acc, h_acc = None, None
     es_list, gt_list, er_list = [], [], []
+    loc_lists = {'legacy': [], '1to1': []}
     x_coords = stretch_coords(dataset.get_key('param_x'), 1)
     z_coords = stretch_coords(dataset.get_key('param_z'), 1)
 
@@ -226,6 +227,9 @@ if __name__ == '__main__':
                         # assessment via PALA metrics
                         result = get_pala_error(es_points, gt_points)[0]
                         er_list.append(result)
+                        # true RMSE with legacy (nearest-neighbor) and one-to-one matching
+                        for key, one_to_one in (('legacy', False), ('1to1', True)):
+                            loc_lists[key].append(localization_errors(es_points[0][:2].T, gt_points[0][:2].T, one_to_one=one_to_one))
 
                         if cfg.logging:
                             wb.log({
@@ -325,6 +329,12 @@ if __name__ == '__main__':
         wandb.summary['TotalRMSEstd'] = torch.std(errs[..., 0][~torch.isnan(errs[..., 0])], axis=0) if cfg.data_dir.lower().__contains__('insilico') else float('nan')
         wandb.summary['TotalJaccard'] = torch.nanmean(errs[..., 3], axis=0) if cfg.data_dir.lower().__contains__('insilico') else float('nan')
         wandb.summary['SSIM'] = ssim_score if cfg.data_dir.lower().__contains__('insilico') else float('nan')
+        if cfg.data_dir.lower().__contains__('insilico'):
+            for key, results in loc_lists.items():
+                pooled = pool_localization_errors(results)
+                print(key, {name: round(float(value), 5) for name, value in pooled.items()})
+                for name, value in pooled.items():
+                    wandb.summary[key+'/'+name] = value
         wandb.summary['TotalParameters'] = int(str(summary(model)).split('\n')[-3].split(' ')[-1].replace(',',''))
         wandb.save(str(Path('.') / 'logged_errors.csv'))
         wandb.finish()
