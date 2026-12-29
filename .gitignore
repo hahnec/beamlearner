@@ -143,3 +143,6 @@ wandb/
 
 # custom
 deprecated/
+ckpts
+cubdl*
+zz_*
