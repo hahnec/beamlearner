@@ -2,7 +2,9 @@
 
 This repository contains a differentiable Delay-And-Sum (DAS) algorithm implemented with PyTorch.
 
-[![arXiv paper link](https://img.shields.io/badge/paper-springer:bvm.24-red)](https://link.springer.com/chapter/10.1007/978-3-658-44037-4_79)
+[![arXiv journal paper](https://img.shields.io/badge/arXiv%20journal%20paper-2612.48023-green)](https://arxiv.org/abs/2612.48023)
+
+[![Conference paper](https://img.shields.io/badge/Conference%20paper-springer:bvm.24-red)](https://link.springer.com/chapter/10.1007/978-3-658-44037-4_79)
 
 ### Overview
 <div style="background-color: white;">
@@ -13,9 +15,24 @@ This repository contains a differentiable Delay-And-Sum (DAS) algorithm implemen
 
 ### Installation
 
-> bash install.sh
+```bash
+bash install.sh
+```
 
 ### Citation
+
+
+```
+@misc{hahne2026beamlearner,
+      title={BeamLearner: Learnable apodization and super-resolution for delay-and-sum beamforming}, 
+      author={Christopher Hahne},
+      year={2026},
+      eprint={2612.48023},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2612.48023}, 
+}
+```
 
 ```
 @InProceedings{beamlearner,
@@ -38,4 +55,4 @@ This repository contains a differentiable Delay-And-Sum (DAS) algorithm implemen
 
 ### Acknowledgment
 
-This research is funded by the Hasler foundation under project number 22027.
+This research is funded by the Hasler foundation under project number 22027. Many thanks to Olivier Couture and his lab for fruitful discussions.
