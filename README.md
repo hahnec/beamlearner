@@ -6,7 +6,14 @@ This repository contains a differentiable Delay-And-Sum (DAS) algorithm implemen
 
 [![Conference paper](https://img.shields.io/badge/Conference%20paper-springer:bvm.24-red)](https://link.springer.com/chapter/10.1007/978-3-658-44037-4_79)
 
-### Overview
+### Results
+<div style="background-color: white;">
+<img src="https://github.com/hahnec/beamlearner/blob/master/docs/graphical_abstract.svg" width="750" scale="100%">
+</div>
+<br>
+<br>
+
+### Architecture
 <div style="background-color: white;">
 <img src="https://github.com/hahnec/beamlearner/blob/master/docs/beamlearner_simple-arch.svg" width="750" scale="100%">
 </div>
